@@ -11,10 +11,12 @@ import yaml
 ABOUT_PATH = "content/about.md"
 CAREER_PATH = "content/career.yaml"
 PROJECTS_DIR = "content/projects"
+RESUME_DIR = "content/resume"
+MAX_RESUME_BYTES = 5 * 1024 * 1024  # Notion's limit per file on free workspaces
 LINK_TARGETS = ("projects",)
 OPTION_KINDS = ("status", "language", "topic", "type")
 
-ABOUT_FIELDS = frozenset({"heading", "links"})
+ABOUT_FIELDS = frozenset({"heading", "links", "resume"})
 LINK_FIELDS = frozenset({"label", "url", "notion_page"})
 DATE_FIELDS = frozenset({"start", "end"})
 PROJECT_FIELDS = frozenset({
@@ -45,6 +47,7 @@ class About:
     heading: str
     paragraphs: tuple[str, ...]
     links: tuple[Link, ...]
+    resume: str | None = None  # repo path of a PDF, shown as a file under the links
 
 
 @dataclass(frozen=True)
@@ -170,7 +173,25 @@ def parse_about(text: str, source: str = ABOUT_PATH) -> About:
     )
     if not paragraphs:
         raise ContentError(f"{source}: the body needs at least one paragraph")
-    return About(heading=heading, paragraphs=paragraphs, links=tuple(links))
+    resume = meta.get("resume")
+    if resume is not None:
+        resume = str(resume)
+        name = resume[len(RESUME_DIR) + 1:]
+        if not resume.startswith(RESUME_DIR + "/") or "/" in name or not name.lower().endswith(".pdf"):
+            raise ContentError(f"{source}: resume must be a PDF directly in {RESUME_DIR}/")
+    return About(heading=heading, paragraphs=paragraphs, links=tuple(links), resume=resume)
+
+
+def resume_problem(root: Path, resume: str) -> str | None:
+    path = root / resume
+    if not path.is_file():
+        return f"{ABOUT_PATH}: resume file not found: {resume}"
+    if path.stat().st_size > MAX_RESUME_BYTES:
+        return f"{resume}: larger than {MAX_RESUME_BYTES // (1024 * 1024)} MB"
+    with path.open("rb") as handle:
+        if handle.read(5) != b"%PDF-":
+            return f"{resume}: not a PDF file"
+    return None
 
 
 def parse_project(text: str, source: str) -> Project:
@@ -258,6 +279,9 @@ def load_content(root: Path) -> tuple[Content, list[str]]:
     if about_file.is_file():
         try:
             content.about = parse_about(about_file.read_text(encoding="utf-8"))
+            problem = content.about.resume and resume_problem(root, content.about.resume)
+            if problem:
+                errors.append(problem)
         except ContentError as exc:
             errors.append(str(exc))
     projects_dir = root / PROJECTS_DIR

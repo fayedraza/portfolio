@@ -68,6 +68,11 @@
         "links": {
           "type": "array",
           "items": { "$ref": "#/$defs/link" }
+        },
+        "resume": {
+          "type": "string",
+          "pattern": "^content/resume/[^/]+\\.[pP][dD][fF]$",
+          "description": "A PDF shown as a downloadable file under the links."
         }
       }
     },

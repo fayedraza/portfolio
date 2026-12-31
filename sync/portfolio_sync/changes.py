@@ -59,6 +59,8 @@ def diff_changeset(
                 cs.notes.append(f"{path} was deleted: the about section is left as it is in Notion.")
             else:
                 cs.about = content.about is not None
+        elif content.about is not None and path == content.about.resume:
+            cs.about = True  # same file name, new contents
         elif is_project_path(path):
             if status == "D":
                 old_text = read_old(path)
