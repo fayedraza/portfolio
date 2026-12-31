@@ -144,6 +144,46 @@ def test_mass_archive_only_from_the_dispatch_input():
             assert "inputs.allow_mass_archive" in line, f"unconditional mass archive: {line.strip()}"
 
 
+# --- what a merge syncs -----------------------------------------------------
+
+def test_a_merge_that_changes_content_or_code_starts_a_run(wf):
+    push = wf[True]["push"]
+    assert push["branches"] == ["main"]
+    assert set(push["paths"]) == {"content/**", "config/**", "sync/**", "pyproject.toml"}
+
+
+@pytest.mark.parametrize("changed, full_input, tagged, expected", [
+    ("sync/a.py", "false", True, "--full"),
+    ("pyproject.toml", "false", True, "--full"),
+    ("content/about.md", "false", True, ""),
+    ("content/about.md", "true", True, "--full"),
+    ("sync/a.py", "false", False, ""),  # with no marker, the CLI does a full reconcile itself
+])
+def test_code_changes_get_a_full_staging_check(wf, tmp_path, changed, full_input, tagged, expected):
+    [step] = [s for s in wf["jobs"]["stage"]["steps"] if s.get("id") == "scope"]
+    assert _squash(step["if"]) == GATED
+    repo, output = tmp_path / "repo", tmp_path / "output"
+
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com",
+                        "-c", "commit.gpgsign=false", *args], cwd=repo, check=True, capture_output=True)
+
+    repo.mkdir()
+    git("init", "-q")
+    for name in ("sync/a.py", "pyproject.toml", "content/about.md"):
+        (repo / name).parent.mkdir(exist_ok=True)
+        (repo / name).write_text("old")
+    git("add", ".")
+    git("commit", "-qm", "one")
+    if tagged:
+        git("tag", "notion/staging")
+    (repo / changed).write_text("new")
+    git("commit", "-qam", "two")
+    subprocess.run(["bash", "-e", "-c", step["run"]], cwd=repo, check=True,
+                   env={**os.environ, "FULL_INPUT": full_input, "GITHUB_OUTPUT": str(output)})
+    assert output.read_text() == f"full={expected}\n"
+
+
 # --- the preflight itself, run in bash --------------------------------------
 
 def _run_preflight(wf, tmp_path, clean_env, extra_env):

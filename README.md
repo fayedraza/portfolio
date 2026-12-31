@@ -115,6 +115,7 @@ It checks the following:
    - **validate**: the unit tests and the same content checks. No secrets needed.
    - **stage**: in the `notion-staging` environment, with the staging token. It syncs
      what changed since tag `notion/staging` to the private copy, then moves the tag.
+     If the sync code (`sync/` or `pyproject.toml`) changed, it does a full reconcile.
      The job summary shows a table of every entity and what changed.
      - If staging isn't configured, the job skips with a notice and writes nothing.
      - The summary always ends with whether production will be promoted.
@@ -128,7 +129,10 @@ It checks the following:
 **A merge never changes the live page.** Each publish includes everything on `main`
 that isn't live yet.
 
-After changing `config/notion.yaml`, tick `full` as well, for a full reconcile.
+A merge that only touches other files, such as docs or tests, doesn't start a run.
+
+After changing `config/notion.yaml` or the sync code, tick `full` as well when you
+publish, so that everything on the live page is checked.
 
 ---
 
