@@ -64,7 +64,7 @@ Start from the templates. The full rules are in [templates/README.md](templates/
 | To… | Do this |
 |---|---|
 | Change the About me text or links | Edit `content/about.md`. The body paragraphs, separated by blank lines, become Notion paragraphs. Lines that start with `- ` become bullets |
-| Update the resume | Replace the PDF in `content/resume/`, keeping its name. It's uploaded to Notion, and anyone who can open the page can download it. It includes my phone number on purpose |
+| Update the resume | Replace the PDF in `content/resume/`, keeping its name. The Resume link on the page opens it on GitHub, so merging to `main` updates it everywhere, including the live page. It includes my phone number on purpose |
 | Add a project | Copy `templates/project.md` to `content/projects/<key>.md`, where `<key>` matches the `key:` field |
 | Edit a project | Edit its frontmatter (gallery card) or its body (the write-up inside the card) |
 | Edit the Claude Wrapper details page | Edit `content/projects/claude-wrapper/details.md` |
