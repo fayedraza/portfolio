@@ -18,6 +18,8 @@ on:
     paths:
       - "content/**"
       - "config/**"
+      - "sync/**"
+      - "pyproject.toml"
   workflow_dispatch:
     inputs:
       publish:
@@ -133,11 +135,28 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      # New sync code can change what any entity should look like, but the sync only
+      # looks at entities whose content changed. So check all of them after a code change.
+      - name: Choose what to check
+        id: scope
+        if: steps.preflight.outputs.ready == 'true'
+        env:
+          FULL_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.full }}
+        run: |
+          full=""
+          if [ "$FULL_INPUT" = "true" ]; then
+            full="--full"
+          elif git rev-parse -q --verify "refs/tags/notion/staging^{commit}" >/dev/null \
+            && ! git diff --quiet refs/tags/notion/staging HEAD -- sync pyproject.toml; then
+            full="--full"
+            echo "::notice title=Full staging check::The sync code changed since the last staging sync, so every entity is checked."
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
       - name: Sync staging
         if: steps.preflight.outputs.ready == 'true'
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
-          FULL_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.full && '--full' || '' }}
+          FULL_FLAG: ${{ steps.scope.outputs.full }}
           MASS_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_mass_archive && '--allow-mass-archive' || '' }}
         run: >
           portfolio-sync sync --target staging $FULL_FLAG $MASS_FLAG
