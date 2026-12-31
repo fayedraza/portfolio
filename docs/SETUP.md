@@ -191,7 +191,8 @@ All of these are under the repo's **Settings**.
    - Optional: **Deployment branches → Selected branches → `main`**.
 3. **Environments → New environment → `production`:**
    - Secret `NOTION_TOKEN` = the **production** token.
-   - Optional: **Required reviewers:** add yourself, for a second check. GitHub may not offer this for a private repo on your plan. It isn't required, because a merge never publishes.
+   - **Required reviewers:** add yourself on both `notion-staging` and `production`, and leave **Prevent self-review** off. Runs then wait for your approval before each one. GitHub offers this on public repos and some paid plans.
+     > Done on 2026-12-31.
    - **Deployment branches → Selected branches → `main`**.
 4. **Secrets and variables → Actions → Repository secrets:** make sure there is **no** repository-level `NOTION_TOKEN`. Each job must get its token only from its own environment.
 5. **Don't create `PRODUCTION_ENABLED` yet.** That's step 11.
