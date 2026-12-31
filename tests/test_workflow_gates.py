@@ -105,7 +105,8 @@ def test_promote_requires_production_enabled_and_completed_staging(wf):
     promote = wf["jobs"]["promote"]
     condition = _squash(promote["if"])
     for part in (
-        "github.event_name != 'pull_request'",
+        "github.event_name == 'workflow_dispatch'",
+        "&& inputs.publish &&",
         "github.ref == 'refs/heads/main'",
         "vars.PRODUCTION_ENABLED == 'true'",
         "needs.stage.outputs.staged == 'true'",
@@ -114,6 +115,12 @@ def test_promote_requires_production_enabled_and_completed_staging(wf):
     assert "||" not in condition, "promote.if must be a pure conjunction of its gates"
     needs = promote["needs"]
     assert needs == "stage" or "stage" in needs
+
+
+def test_publishing_is_off_unless_ticked(wf):
+    # PyYAML reads the bare key `on` as True.
+    publish = wf[True]["workflow_dispatch"]["inputs"]["publish"]
+    assert publish["type"] == "boolean" and publish["default"] is False
 
 
 def test_promote_keeps_the_production_environment(wf):

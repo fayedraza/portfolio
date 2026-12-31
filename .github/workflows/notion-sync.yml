@@ -20,6 +20,10 @@ on:
       - "config/**"
   workflow_dispatch:
     inputs:
+      publish:
+        description: "Publish to the live page after staging. A merge never does this"
+        type: boolean
+        default: false
       full:
         description: "Full reconcile: treat every entity as changed and archive rows whose Key is gone"
         type: boolean
@@ -142,6 +146,7 @@ jobs:
       - name: Report whether production will be promoted
         env:
           PRODUCTION_ENABLED: ${{ vars.PRODUCTION_ENABLED }}
+          PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
           STAGED: ${{ steps.preflight.outputs.ready }}
         run: |
           {
@@ -149,10 +154,12 @@ jobs:
             echo "## Production"
             if [ "$STAGED" != "true" ]; then
               echo "Not promoted: staging was skipped."
+            elif [ "$PUBLISH" != "true" ]; then
+              echo "Not promoted: only staging was updated. Check it, then use Run workflow with **publish** ticked."
             elif [ "$PRODUCTION_ENABLED" != "true" ]; then
               echo "Not promoted: repository variable PRODUCTION_ENABLED is not \"true\"."
             else
-              echo "Promotion requested; it waits for approval on the production environment."
+              echo "Promotion requested. It waits for approval if the production environment has required reviewers."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -162,12 +169,13 @@ jobs:
     # PRODUCTION_ENABLED must be a repository (or organization) variable:
     # environment-scoped variables are not readable in a job-level `if`.
     if: >-
-      github.event_name != 'pull_request'
+      github.event_name == 'workflow_dispatch'
+      && inputs.publish
       && github.ref == 'refs/heads/main'
       && vars.PRODUCTION_ENABLED == 'true'
       && needs.stage.outputs.staged == 'true'
     runs-on: ubuntu-latest
-    # Keeps the required-reviewer approval configured on this environment.
+    # Also waits for approval if this environment has required reviewers.
     environment:
       name: production
       url: https://www.notion.so/447d0721050a81d49cb9dda1a0fb3a6f

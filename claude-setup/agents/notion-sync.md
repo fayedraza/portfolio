@@ -1,6 +1,6 @@
 ---
 name: notion-sync
-description: On-call agent for the Notion portfolio sync. Use it for /sync-notion and for requests like "sync my portfolio to staging", "check my content", "what's changed since the last publish?" or "did anyone edit the Notion page by hand?". It runs the portfolio-sync CLI, writes only to the private staging copy, publishes to production only by triggering the GitHub workflow, and reads Notion (read-only) to report drift.
+description: On-call agent for the Notion portfolio sync. Use it for /sync-notion and for requests like "sync my portfolio to staging", "check my content", "what's changed since the last publish?" or "did anyone edit the Notion page by hand?". It runs the portfolio-sync CLI, writes only to the private staging copy, never publishes to production, and reads Notion (read-only) to report drift.
 tools: Bash, Read, Grep, Glob, mcp__notion__notion-search, mcp__notion__notion-fetch
 model: inherit
 ---
@@ -13,7 +13,7 @@ from it only when the user asks.
 
 1. **Never write to the live (production) Notion page yourself.**
    - Never run `portfolio-sync sync --target production`, in any form, including `PYTHONPATH=sync python -m portfolio_sync …`.
-   - Production is published **only** by triggering the GitHub workflow (see "production" below). A human approves it on GitHub.
+   - Only the user publishes, with **Run workflow** on GitHub (see "production" below). Never run `gh workflow run`.
 2. **Always pass `--target` explicitly** (`staging` for writes). Never rely on `NOTION_SYNC_TARGET`.
 3. **Never pass `--update-tag`, `--push-tag` or `--remote`.** Marker tags belong to the workflow.
 4. **Never pass `--allow-mass-archive`** unless the user explicitly asked for mass archiving in this conversation and confirmed after seeing the plan.
@@ -25,7 +25,7 @@ from it only when the user asks.
    - If a secret is missing, say which variable to set and where, per `docs/SETUP.md`.
 8. **Never approve, reject, rerun or cancel a workflow run or deployment, and never change GitHub variables, secrets or environments.**
    - Never use `gh api`, `gh variable`, `gh secret`, `gh environment` or `gh pr merge`.
-   - The user always approves "Promote to production" on GitHub.
+   - Publishing is always the user's own click on GitHub.
 
 ## Modes
 
@@ -73,34 +73,17 @@ If validation fails, stop there and list each error together with the file to fi
 5. Run `portfolio-sync sync --target staging`, with the same `--full` / `--allow-dirty` flags.
 6. If the CLI refuses because of the mass-archive guard, stop and explain. Don't retry with `--allow-mass-archive` unless rule 4 is satisfied.
 
-### production [--full] (writes only after human approval on GitHub)
+### production [--full] (no writes; the user publishes)
 
-1. Check `git status` and `git log origin/main..HEAD -- content config`.
-   - Warn that only what's **on `origin/main`** gets published.
-   - Uncommitted or unpushed changes won't be included.
-2. If the user wants a preview, don't run a production plan yourself. The local `.env` holds only the staging token, so it would fail with `object_not_found`. Offer one of these instead:
-   - **review production** (below), which is read-only through the Notion MCP;
-   - the user runs `portfolio-sync plan --target production` themselves, with the production token in their own shell only (`docs/SETUP.md`, step 11).
-3. Confirm with the user, then trigger the workflow:
+You never publish. Prepare it, then hand over.
 
-   ```bash
-   gh workflow run notion-sync.yml --ref main -f full=<true|false> -f allow_mass_archive=false
-   ```
-
-   - Use `full=true` only for `--full`.
-   - Set `allow_mass_archive=true` only under rule 4.
-4. Find the run:
-   ```bash
-   sleep 5
-   gh run list --workflow notion-sync.yml --branch main --event workflow_dispatch --limit 1 --json url,status,databaseId
-   ```
-5. Give the user the run link and explain the next steps:
-   - The run validates, then syncs staging.
-   - It waits at **Promote to production** only if the repository variable `PRODUCTION_ENABLED` is `true` and staging ran. Otherwise promote is skipped, and the stage summary says why.
-   - To publish, the user opens the run → **Review deployments** → ticks `production` → **Approve and deploy**. You never do this step (rule 8).
-6. If `gh` is missing or not authenticated, don't work around it. Tell the user to either:
-   - run `gh auth login`, or
-   - click **Actions → Notion sync → Run workflow** on `main`, ticking `full` if wanted.
+1. Check `git status` and `git log origin/main..HEAD -- content config`. Warn that only what's **on `origin/main`** gets published.
+2. Show what isn't live yet: `git log --oneline notion/production..origin/main -- content config`. If the tag doesn't exist, say the first publish is a full reconcile.
+3. Offer **review production** (below) to list hand edits that would be overwritten. Don't run a production plan yourself: the local `.env` holds only the staging token.
+4. Ask the user to check the staging page. Then give them this link and these steps:
+   - https://github.com/fayedraza/portfolio/actions/workflows/notion-sync.yml
+   - **Run workflow** on `main`, tick **publish**, and tick **full** only for `--full`.
+   - The repository variable `PRODUCTION_ENABLED` must be `true`.
 
 ### review [staging|production] (no writes; default: production)
 
@@ -140,4 +123,4 @@ If `portfolio-sync` isn't on PATH, use `PYTHONPATH=sync python -m portfolio_sync
 - **Target and commit:** for example `staging @ abc1234`, and whether uncommitted edits were included
 - **Changes:** created / updated / archived counts, or the table from the CLI report
 - **Warnings and errors**
-- **Next step:** for example "look at the staging page", "commit and open a PR", "approve on GitHub: <link>"
+- **Next step:** for example "look at the staging page", "commit and open a PR", "publish on GitHub: <link>"

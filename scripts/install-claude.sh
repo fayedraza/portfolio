@@ -120,7 +120,7 @@ if (( installed > 0 )); then
 Next:
   1. Open Claude Code in this repo and approve the project MCP server "notion".
   2. Run /mcp, choose "notion" and sign in to Notion in the browser (OAuth; no token is stored in the repo).
-  3. Optional: `gh auth login` so the agent can trigger the production workflow.
+  3. Optional: `gh auth login` so the agent can read workflow runs.
   4. Try: /sync-notion status
 EOF
 fi

@@ -7,17 +7,16 @@ updated from it only when I ask.
 
 ```
 content/  ──(PR + merge to main)──►  GitHub workflow ──► staging copy (private)
-                                                     └─(PRODUCTION_ENABLED + my approval)─► live page
+                                                     └─(Run workflow, with publish ticked)─► live page
         ▲
-        └── /sync-notion in Claude Code: check, preview to staging, trigger publish, review drift
+        └── /sync-notion in Claude Code: check, preview to staging, review drift
 ```
 
 - **`portfolio-sync`** (in `sync/`) is the Python CLI that does the deterministic
   work. It validates `content/`, works out what changed since the last sync, and
   writes to Notion.
 - **`notion-sync`** (source in `claude-setup/`) is a Claude Code subagent that I call
-  with `/sync-notion`. It runs the CLI for me, publishes only by triggering the
-  GitHub workflow, and reads Notion through the Notion MCP server to spot hand
+  with `/sync-notion`. It runs the CLI for me and reads Notion through the Notion MCP server to spot hand
   edits. It never writes to the live page itself.
 
 **First time? Follow [docs/SETUP.md](docs/SETUP.md).** It's an ordered checklist:
@@ -53,7 +52,7 @@ the Claude Code agent, and turning on production.
 | `tests/` | Unit tests. Notion is stubbed, so no token is needed |
 | `claude-setup/` | Source of the agent, the `/sync-notion` command, the project settings and the MCP config |
 | `scripts/install-claude.sh` | Installs `claude-setup/` into `.claude/` and `.mcp.json` |
-| `.github/workflows/notion-sync.yml` | validate → stage → **Promote to production** (needs `PRODUCTION_ENABLED` and my approval) |
+| `.github/workflows/notion-sync.yml` | validate → stage → **Promote to production** (only from **Run workflow** with `publish` ticked, and with `PRODUCTION_ENABLED`) |
 | `.env.example` | Template for local settings. Copy it to `.env` (gitignored), which holds the **staging** token only |
 
 ---
@@ -119,20 +118,16 @@ It checks the following:
      - If staging isn't configured, the job skips with a notice and writes nothing.
      - The summary always ends with whether production will be promoted.
 3. Look at the staging page.
-4. **Promote to production** runs only when the repository variable
-   `PRODUCTION_ENABLED` is `true` **and** staging actually ran. In the workflow run,
-   open **Review deployments**, tick `production` and choose **Approve and deploy**,
-   or reject. Approval syncs the live page with the production token and moves
-   `notion/production`.
+4. When you're happy with it, publish: open [Notion sync](https://github.com/fayedraza/portfolio/actions/workflows/notion-sync.yml),
+   choose **Run workflow** on `main`, tick **publish** and run it. It syncs staging
+   again, then updates the live page and moves `notion/production`.
+   - It also needs the repository variable `PRODUCTION_ENABLED` to be `true`.
+   - If the `production` environment has required reviewers, it waits for approval too.
 
-The live page changes **only** in step 4. If you reject, the live page stays as it
-was. The next approved run then includes those changes along with any newer ones.
+**A merge never changes the live page.** Each publish includes everything on `main`
+that isn't live yet.
 
-To publish without a new merge (for example a full reconcile after changing
-`config/notion.yaml`), run the workflow by hand:
-
-- in GitHub: **Actions → Notion sync → Run workflow** on `main`, with `full` ticked if needed;
-- or ask the agent: `/sync-notion production --full`.
+After changing `config/notion.yaml`, tick `full` as well, for a full reconcile.
 
 ---
 
@@ -150,7 +145,7 @@ last publish?"
 | `/sync-notion staging` | Validates, plans, then syncs **committed** content to the staging copy | Staging only |
 | `/sync-notion staging --full` | Same, but reconciles everything, archiving rows whose key is gone | Staging only |
 | `/sync-notion staging --preview` | Includes **uncommitted** edits, so you can see a draft on staging | Staging only |
-| `/sync-notion production [--full]` | Triggers the GitHub workflow on `main` and gives you the run link. You still approve on GitHub | Only after your approval |
+| `/sync-notion production [--full]` | Shows what would be published and gives you the link to publish it yourself | No |
 | `/sync-notion review [staging\|production]` | Reads the page through the Notion MCP server and lists drift from the repo: hand edits that will be overwritten, missing entries, extra rows | No |
 
 What to expect:
@@ -160,7 +155,7 @@ What to expect:
   10 entities.
 - **It never edits your files, commits, pushes or moves tags.** If something needs
   changing, it tells you which file to edit.
-- **It only publishes through the GitHub workflow.** It never runs a production
+- **It never publishes.** You do that on GitHub. It never runs a production
   sync from your machine, and your `.env` holds only the staging token anyway.
 - **About `--preview`:** draft content stays on staging until those files change
   again or a full reconcile runs. That's fine for a private copy.
@@ -171,7 +166,7 @@ A typical loop:
 
 ```
 edit content/…  →  /sync-notion check  →  /sync-notion staging --preview  →  look at staging
-→  commit, PR, merge  →  approve "Promote to production" on GitHub
+→  commit, PR, merge  →  look at staging  →  Run workflow with publish ticked
 ```
 
 ---
@@ -247,6 +242,5 @@ The sync never touches:
 | A Notion API error like `object_not_found` | That target's integration isn't connected to the page, or you're using the wrong token (the staging token can't see the live page) |
 | Agent can't read Notion | In Claude Code run `/mcp` and authenticate `notion` |
 | Agent doesn't know `/sync-notion` | Run `scripts/install-claude.sh` and restart Claude Code |
-| Agent can't trigger production | Run `gh auth login`, or use **Actions → Run workflow** on GitHub |
-| "Promote to production" was skipped | Read the **Production** section at the end of the stage summary. Either `PRODUCTION_ENABLED` isn't `true` (a repository variable), or staging was skipped |
+| "Promote to production" was skipped | Expected after a merge. If you ticked `publish`, read the **Production** section at the end of the stage summary. Either `PRODUCTION_ENABLED` isn't `true` (a repository variable), or staging was skipped |
 | Promote ran but changed nothing | `notion/production` already includes that commit. There was nothing new to publish |

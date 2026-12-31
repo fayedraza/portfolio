@@ -29,8 +29,7 @@
       "mcp__notion__notion-fetch"
     ],
     "ask": [
-      "Bash(portfolio-sync sync --target staging:*)",
-      "Bash(gh workflow run:*)"
+      "Bash(portfolio-sync sync --target staging:*)"
     ],
     "deny": [
       "Bash(portfolio-sync sync)",
@@ -48,6 +47,7 @@
       "Bash(gh environment:*)",
       "Bash(gh run rerun:*)",
       "Bash(gh run cancel:*)",
+      "Bash(gh workflow run:*)",
       "Bash(gh workflow enable:*)",
       "Bash(gh workflow disable:*)",
       "Bash(gh pr merge:*)",

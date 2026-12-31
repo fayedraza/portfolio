@@ -11,8 +11,8 @@ The pipeline when everything is done:
 ```
 content/ ─(merge to main)─► validate ─► stage (notion-staging env, staging token)
                                           └─► promote (production env, production token)
-                                              runs only if PRODUCTION_ENABLED=true
-                                              and staging ran, then waits for your approval
+                                              only from Run workflow with publish ticked,
+                                              if PRODUCTION_ENABLED=true and staging ran
 ```
 
 ---
@@ -54,7 +54,9 @@ Use separate tokens, so that a leaked or misused staging token can never touch t
 
 ---
 
-## ☐ 3. Add a `Key` property to both live databases
+## ☑ 3. Add a `Key` property to both live databases
+
+> Done on 2026-12-31.
 
 In the live page's "My projects" gallery and in "Career Timeline":
 - add a **Text** property named exactly `Key`;
@@ -106,6 +108,8 @@ Act on anything else:
 ---
 
 ## ☐ 5. Make the private staging copy
+
+> The copy was made on 2026-12-31 and its IDs are in `config/notion.yaml`. Only part 2 is left: connect the **staging** integration to it.
 
 1. Duplicate the live page into a **private** page named "Portfolio – Staging". Don't publish it to the web.
 2. On the copy, open **••• → Connections** and add the **staging** integration. Remove the production integration if it was copied along.
@@ -187,7 +191,7 @@ All of these are under the repo's **Settings**.
    - Optional: **Deployment branches → Selected branches → `main`**.
 3. **Environments → New environment → `production`:**
    - Secret `NOTION_TOKEN` = the **production** token.
-   - **Required reviewers:** add yourself. This is what makes "Promote to production" wait for your approval.
+   - Optional: **Required reviewers:** add yourself, for a second check. GitHub may not offer this for a private repo on your plan. It isn't required, because a merge never publishes.
    - **Deployment branches → Selected branches → `main`**.
 4. **Secrets and variables → Actions → Repository secrets:** make sure there is **no** repository-level `NOTION_TOKEN`. Each job must get its token only from its own environment.
 5. **Don't create `PRODUCTION_ENABLED` yet.** That's step 11.
@@ -210,7 +214,7 @@ Then:
 1. Open Claude Code in this repo and approve the project MCP server `notion`.
 2. Run `/mcp`, choose `notion` and sign in to Notion in the browser. This uses OAuth, so no token is stored in the repo.
    - Note the tool names it lists. Every tool that isn't search or fetch should appear in the `deny` list of `.claude/settings.json`. Add any that are missing to `claude-setup/settings.json` and reinstall.
-3. Optional: `gh auth login`, so the agent can trigger the production workflow for you. It can't approve deployments or change variables. Without `gh`, the agent tells you which button to click.
+3. Optional: `gh auth login`, so the agent can read workflow runs. It can't publish, approve deployments or change variables.
 4. Run `/sync-notion status`.
 
 **Check:** `/sync-notion status` reports the markers, or "never synced" before the first CI run.
@@ -225,7 +229,7 @@ Open a PR with the content from step 7 and merge it. Then, in **Actions → Noti
 - **stage** syncs to the staging copy and moves `notion/staging`.
   - The first run has no marker, so it does a full reconcile. That's safe after step 7, because only differences are written.
   - If the token or the staging IDs are missing, stage **skips** with a notice instead of failing. The run summary says what's missing.
-- **promote** is skipped. The summary ends with "Not promoted: repository variable PRODUCTION_ENABLED is not "true"". That's expected for now.
+- **promote** is skipped. The summary ends with "Not promoted: only staging was updated". That's expected after every merge.
 
 **Check:** the run is green, the summary shows a staging table, and `notion/staging` exists on GitHub.
 
@@ -243,9 +247,8 @@ Open a PR with the content from step 7 and merge it. Then, in **Actions → Noti
 2. **Settings → Secrets and variables → Actions → Variables → New repository variable:** `PRODUCTION_ENABLED` = `true`.
    - It must be a **repository** variable, not an environment variable. The `promote` job checks it before it enters the `production` environment, so it can't see environment variables.
 3. Run the first publish as a full reconcile:
-   - **Actions → Notion sync → Run workflow** on `main`, with `full` ticked; or
-   - `/sync-notion production --full`.
-4. When the run reaches **Promote to production**, open **Review deployments**, tick `production` and choose **Approve and deploy**.
+   **Actions → Notion sync → Run workflow** on `main`, with `publish` and `full` ticked.
+4. If you set required reviewers, open **Review deployments** in the run and approve it.
 
 **Check:**
 - the live page is unchanged except for the intended differences;
