@@ -65,8 +65,10 @@ Images and blocks the repo can't express:
   differ between the staging and production copies, so use it only as an extra;
   `sync/bootstrap.py` writes these markers as reminders of where kept blocks sit.
 
-`manage_subpages: false` (the default) means sub-pages inside a write-up, such
-as "Claude Wrapper in Detail: Results and Lessons", are left for hand editing.
+**Pages inside a write-up.** Set `manage_subpages: true` in the project's file, then
+add `content/projects/<key>/<name>.md` with a `title:` that matches the page's
+exact title in Notion. A page that doesn't exist yet is created. Pages without a
+file, and every page when it is `false` (the default), are left for hand editing.
 
 ## Deleting
 

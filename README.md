@@ -67,6 +67,7 @@ Start from the templates. The full rules are in [templates/README.md](templates/
 | Update the resume | Replace the PDF in `content/resume/`, keeping its name. It's uploaded to Notion, and anyone who can open the page can download it. It includes my phone number on purpose |
 | Add a project | Copy `templates/project.md` to `content/projects/<key>.md`, where `<key>` matches the `key:` field |
 | Edit a project | Edit its frontmatter (gallery card) or its body (write-up page) |
+| Edit the Claude Wrapper details page | Edit `content/projects/claude-wrapper/details.md` |
 | Remove a project | Delete its file. After approval, the gallery row and its write-up page are archived |
 | Add or edit a career entry | Edit `content/career.yaml` (examples in `templates/career.yaml`) |
 | Remove a career entry | Delete the entry. Its row is archived |
@@ -84,8 +85,9 @@ Rules that matter:
   - For a new image, commit it and use its `raw.githubusercontent.com` URL.
   - To keep an image that was already uploaded to Notion, put
     `<!-- notion:keep <block-id> -->` on its own line where the image belongs.
-- **Hand-edited sub-pages** stay hand-edited while `manage_subpages: false`, which is
-  the default. One example is "Claude Wrapper in Detail: Results and Lessons".
+- **Pages inside a write-up** are synced from `content/projects/<key>/*.md` when the
+  project has `manage_subpages: true`. One example is
+  `content/projects/claude-wrapper/details.md`. Pages without a file stay hand-edited.
 - **Never edit the formula columns** "Bar start" and "Bar end". The sync never writes them.
 - **Edits made directly in Notion are overwritten** by the next sync of that entity.
   If you changed something in Notion and want to keep it, copy it into the repo first.
@@ -223,7 +225,7 @@ The sync never touches:
 - the "Projects" sub-page itself;
 - the formula columns;
 - the blank gallery row, which holds the "Projects" page. Don't delete it;
-- sub-pages of write-ups with `manage_subpages: false`;
+- pages inside a write-up that have no file in the repo;
 - blocks marked `notion:keep`.
 
 ---

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import yaml
@@ -51,6 +51,14 @@ class About:
 
 
 @dataclass(frozen=True)
+class Subpage:
+    """A page inside a write-up: content/projects/<key>/<name>.md."""
+    title: str
+    body: str
+    source: str
+
+
+@dataclass(frozen=True)
 class Project:
     key: str
     name: str
@@ -67,6 +75,7 @@ class Project:
     manage_subpages: bool
     body: str
     source: str
+    subpages: tuple[Subpage, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -266,6 +275,46 @@ def parse_career(text: str, source: str = CAREER_PATH) -> list[CareerEntry]:
     return entries
 
 
+def subpage_project(path: str) -> str | None:
+    """The project key for content/projects/<key>/<name>.md, else None."""
+    parts = path.split("/")
+    if len(parts) == 4 and "/".join(parts[:2]) == PROJECTS_DIR and parts[3].endswith(".md"):
+        return None if parts[3].startswith("_") else parts[2]
+    return None
+
+
+def parse_subpage(text: str, source: str) -> Subpage:
+    meta, body = split_frontmatter(text, source)
+    _check_fields(meta, frozenset({"title"}), source)
+    if not body.strip():
+        raise ContentError(f"{source}: the page has no text")
+    return Subpage(title=_require(meta, "title", source), body=body.strip("\n"), source=source)
+
+
+def _load_subpages(root: Path, content: Content, errors: list[str]) -> None:
+    for path in sorted((root / PROJECTS_DIR).glob("*/*.md")):
+        rel = path.relative_to(root).as_posix()
+        key = subpage_project(rel)
+        if key is None:
+            continue
+        project = content.projects.get(key)
+        if project is None:
+            errors.append(f"{rel}: there is no project '{key}'")
+            continue
+        if not project.manage_subpages:
+            errors.append(f"{rel}: set manage_subpages: true in {project.source} to sync this page")
+            continue
+        try:
+            page = parse_subpage(path.read_text(encoding="utf-8"), rel)
+        except ContentError as exc:
+            errors.append(str(exc))
+            continue
+        if page.title in {s.title for s in project.subpages}:
+            errors.append(f"{rel}: another sub-page is also called '{page.title}'")
+            continue
+        content.projects[key] = replace(project, subpages=(*project.subpages, page))
+
+
 def is_project_path(path: str) -> bool:
     if not path.startswith(PROJECTS_DIR + "/") or not path.endswith(".md"):
         return False
@@ -304,6 +353,7 @@ def load_content(root: Path) -> tuple[Content, list[str]]:
                     f"{rel}: key '{project.key}' must match the file name (rename the file to "
                     f"{project.key}.md, or set key: {path.stem} if this is a different project)"
                 )
+        _load_subpages(root, content, errors)
     career_file = root / CAREER_PATH
     if career_file.is_file():
         try:
