@@ -172,3 +172,14 @@ def fake_notion(monkeypatch) -> FakeNotionAPI:
 @pytest.fixture
 def notion_error_reply() -> Callable[..., tuple[int, dict]]:
     return notion_error
+
+
+@pytest.fixture
+def notion_stub(monkeypatch):
+    """The real notion-client, talking to a fake Notion API over httpx.MockTransport."""
+    from notion_stub import NotionStub, install
+
+    stub = NotionStub()
+    install(monkeypatch, stub)
+    yield stub
+    assert not stub.unmatched, f"requests with no stub route: {stub.unmatched}"
