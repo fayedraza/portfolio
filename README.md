@@ -64,6 +64,7 @@ Start from the templates. The full rules are in [templates/README.md](templates/
 | To… | Do this |
 |---|---|
 | Change the About me text or links | Edit `content/about.md`. The body paragraphs, separated by blank lines, become Notion paragraphs |
+| Update the resume | Replace the PDF in `content/resume/`, keeping its name. It's uploaded to Notion, so leave out your phone number and address |
 | Add a project | Copy `templates/project.md` to `content/projects/<key>.md`, where `<key>` matches the `key:` field |
 | Edit a project | Edit its frontmatter (gallery card) or its body (write-up page) |
 | Remove a project | Delete its file. After approval, the gallery row and its write-up page are archived |

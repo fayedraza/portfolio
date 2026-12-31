@@ -11,6 +11,11 @@ heading: About me
 links:
   - { label: GitHub, url: "https://github.com/your-username" }
   - { label: Projects, notion_page: projects }
+
+# Optional. A PDF in content/resume/, uploaded to Notion and shown under the links.
+# To update it, replace the file. Anyone who can see the page can download it, so
+# leave out your phone number and address.
+# resume: content/resume/Your_Name_Resume.pdf
 ---
 First paragraph: what you do now, where, and with which technologies.
 

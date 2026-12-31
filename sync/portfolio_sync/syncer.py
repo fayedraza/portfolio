@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable
 
 from .changes import ChangeSet
@@ -41,6 +42,7 @@ from .richtext import mentioned_page_id, plain_rich_text, signature, to_plain
 
 ABOUT_STOP_TYPES = {"child_database", "child_page"}
 MASS_ARCHIVE_LIMIT = 3
+RESUME_LABEL = "Resume"  # shown on the page instead of the file name
 
 
 class SyncError(Exception):
@@ -218,6 +220,8 @@ class Syncer:
             if block.get("type") in ABOUT_STOP_TYPES:
                 break
             pre.append(block)
+        files = [b for b in pre if b.get("type") == "file"]
+        pre = [b for b in pre if b.get("type") != "file"]
         desired = about_blocks(about, self.target)
 
         def rich_of(block: dict) -> list[dict]:
@@ -241,16 +245,46 @@ class Syncer:
             details.append(f"remove {len(deletes)} block(s)")
         if creates:
             details.append(f"add {len(creates)} block(s)")
+        upload, old_files = self._resume_plan(files)
+        if upload:
+            details.append(f"{'replace' if old_files else 'add'} resume: {upload.name}")
+        elif old_files:
+            details.append(f"remove {len(old_files)} file(s)")
         if not self.dry_run:
+            last_id = pre[n - 1]["id"] if n else None
             for block, (btype, rich) in updates:
                 self.notion.update_block(block["id"], {btype: {"rich_text": rich}})
             for block in deletes:
                 self.notion.delete_block(block["id"])
             if creates:
-                self.notion.append_children(
-                    home, [block_payload(t, r) for t, r in creates], after=pre[n - 1]["id"]
+                created = self.notion.append_children(
+                    home, [block_payload(t, r) for t, r in creates], after=last_id
                 )
+                last_id = created[-1]["id"] if created else last_id
+            if upload:  # add the new file before removing the old one
+                file = {
+                    "type": "file_upload",
+                    "file_upload": {"id": self.notion.upload_pdf(upload)},
+                    "name": RESUME_LABEL,
+                }
+                self.notion.append_children(
+                    home, [{"object": "block", "type": "file", "file": file}], after=last_id
+                )
+            for block in old_files:
+                self.notion.delete_block(block["id"])
         self.report.add("about", "update" if details else "unchanged", details)
+
+    def _resume_plan(self, files: list[dict]) -> tuple[Path | None, list[dict]]:
+        """The PDF to upload (None when Notion already has it) and the file blocks to remove."""
+        resume = self.content.about.resume
+        if not resume:
+            return None, files
+        path = self.settings.repo_root / resume
+        for block in files:
+            hosted = (block.get("file") or {}).get("file") or {}
+            if hosted.get("url") and self.notion.download(hosted["url"]) == path.read_bytes():
+                return None, [b for b in files if b is not block]
+        return path, files
 
     # ------------------------------------------------------------ projects
     def _row_writeup(self, row_id: str) -> tuple[str | None, bool]:
