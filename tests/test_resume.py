@@ -53,7 +53,9 @@ def test_first_resume_is_uploaded_under_the_text(home, settings):  # noqa: F811
     assert create.body == {"filename": "Me.pdf", "content_type": "application/pdf"}
     assert PDF in send.body and b'filename="Me.pdf"' in send.body
     assert attach.body["after"] == "p1"
-    assert attach.body["children"][0]["file"] == {"type": "file_upload", "file_upload": {"id": "up1"}}
+    assert attach.body["children"][0]["file"] == {
+        "type": "file_upload", "file_upload": {"id": "up1"}, "name": "Resume",
+    }
     assert change.details == ["add resume: Me.pdf"]
 
 

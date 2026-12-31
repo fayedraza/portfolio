@@ -42,6 +42,7 @@ from .richtext import mentioned_page_id, plain_rich_text, signature, to_plain
 
 ABOUT_STOP_TYPES = {"child_database", "child_page"}
 MASS_ARCHIVE_LIMIT = 3
+RESUME_LABEL = "Resume"  # shown on the page instead of the file name
 
 
 class SyncError(Exception):
@@ -261,7 +262,11 @@ class Syncer:
                 )
                 last_id = created[-1]["id"] if created else last_id
             if upload:  # add the new file before removing the old one
-                file = {"type": "file_upload", "file_upload": {"id": self.notion.upload_pdf(upload)}}
+                file = {
+                    "type": "file_upload",
+                    "file_upload": {"id": self.notion.upload_pdf(upload)},
+                    "name": RESUME_LABEL,
+                }
                 self.notion.append_children(
                     home, [{"object": "block", "type": "file", "file": file}], after=last_id
                 )
