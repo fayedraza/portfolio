@@ -24,16 +24,18 @@ def home(notion_stub, settings, monkeypatch):  # noqa: F811
     hosted: dict[str, bytes] = {}
     monkeypatch.setattr(Notion, "download", lambda self, url: hosted[url])
 
-    def build(**files: bytes):
+    def build(label: str = "Resume", **files: bytes):
         blocks = [block("h1", "heading_2", [rich("About me")]), block("p1", "paragraph", [rich("Hi.")])]
         for name, data in files.items():
             hosted[f"https://files/{name}"] = data
-            blocks.append(block(name, "file", type="file", file={"url": f"https://files/{name}"}))
+            blocks.append(block(name, "file", type="file", name=label,
+                                file={"url": f"https://files/{name}"}))
         blocks.append(block("db", "child_database", title="My projects"))
         notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(blocks))
         notion_stub.on("POST", r"file_uploads", {"id": "up1", "status": "pending"})
         notion_stub.on("POST", r"file_uploads/up1/send", {"id": "up1", "status": "uploaded"})
         notion_stub.on("PATCH", rf"blocks/{HOME}/children", list_response([{"id": "new"}]))
+        notion_stub.on("PATCH", r"blocks/old", {"id": "old"})
         notion_stub.on("DELETE", r"blocks/.+", {})
         return notion_stub
 
@@ -59,9 +61,24 @@ def test_first_resume_is_uploaded_under_the_text(home, settings):  # noqa: F811
     assert change.details == ["add resume: Me.pdf"]
 
 
-def test_unchanged_resume_makes_no_writes(home, settings):  # noqa: F811
-    stub = home(old=PDF)
+@pytest.mark.parametrize("label", ["Resume", "Resume.pdf"])
+def test_unchanged_resume_makes_no_writes(home, settings, label):  # noqa: F811
+    stub = home(label, old=PDF)
     assert _sync(settings).action == "unchanged"
+    assert stub.writes() == []
+
+
+def test_same_resume_with_another_name_is_renamed_in_place(home, settings):  # noqa: F811
+    stub = home("Me.pdf", old=PDF)
+    assert _sync(settings).details == ["rename resume: Me.pdf → Resume"]
+    [rename] = stub.writes()
+    assert (rename.method, rename.path) == ("PATCH", "blocks/old")
+    assert rename.body == {"file": {"name": "Resume"}}
+
+
+def test_dry_run_reports_the_rename_without_writing(home, settings):  # noqa: F811
+    stub = home("Me.pdf", old=PDF)
+    assert _sync(settings, dry_run=True).details == ["rename resume: Me.pdf → Resume"]
     assert stub.writes() == []
 
 
