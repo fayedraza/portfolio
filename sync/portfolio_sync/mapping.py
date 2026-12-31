@@ -150,7 +150,12 @@ def block_payload(block_type: str, rich: list[dict]) -> dict:
 
 def about_blocks(about: About, target: Target) -> list[tuple[str, list[dict]]]:
     blocks: list[tuple[str, list[dict]]] = [("heading_2", inline_rich_text(about.heading))]
-    blocks += [("paragraph", inline_rich_text(p)) for p in about.paragraphs]
+    for p in about.paragraphs:
+        is_bullet = p.startswith("- ")
+        blocks.append((
+            "bulleted_list_item" if is_bullet else "paragraph",
+            inline_rich_text(p[2:].strip() if is_bullet else p),
+        ))
     if about.links:
         rich: list[dict] = []
         for i, link in enumerate(about.links):

@@ -17,7 +17,8 @@ links:
 # include only contact details you want visitors to see.
 # resume: content/resume/Your_Name_Resume.pdf
 ---
-First paragraph: what you do now, where, and with which technologies.
+One or two paragraphs, separated by a blank line: what you do now, where, and
+with which technologies.
 
-Second paragraph: what you're studying or working toward, and what you build
-outside of work.
+- Lines that start with a dash become bullets.
+- For example, what you're studying and what you build outside of work.

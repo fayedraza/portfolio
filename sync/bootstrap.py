@@ -195,6 +195,9 @@ class Exporter:
                 if text.strip():
                     paragraphs.append(text.strip())
                 continue
+            if btype == "bulleted_list_item" and not block.get("has_children"):
+                paragraphs.append("- " + self.rich_md(runs, "about").strip())
+                continue
             self.warn(f"about: '{btype}' block above the databases was skipped; the sync would remove it")
         if any("](notion:" in p for p in paragraphs):
             self.warn("about: page mentions inside paragraphs are not supported there; edit them in about.md")
