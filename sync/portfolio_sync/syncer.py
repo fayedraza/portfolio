@@ -246,10 +246,14 @@ class Syncer:
         if creates:
             details.append(f"add {len(creates)} block(s)")
         upload, old_files = self._resume_plan(files)
+        kept = next((b for b in files if b not in old_files), None)
+        rename = kept is not None and not _has_resume_label(kept)
         if upload:
             details.append(f"{'replace' if old_files else 'add'} resume: {upload.name}")
         elif old_files:
             details.append(f"remove {len(old_files)} file(s)")
+        if rename:
+            details.append(f"rename resume: {_file_name(kept) or '(no name)'} → {RESUME_LABEL}")
         if not self.dry_run:
             last_id = pre[n - 1]["id"] if n else None
             for block, (btype, rich) in updates:
@@ -270,6 +274,8 @@ class Syncer:
                 self.notion.append_children(
                     home, [{"object": "block", "type": "file", "file": file}], after=last_id
                 )
+            if rename:
+                self.notion.update_block(kept["id"], {"file": {"name": RESUME_LABEL}})
             for block in old_files:
                 self.notion.delete_block(block["id"])
         self.report.add("about", "update" if details else "unchanged", details)
@@ -473,6 +479,15 @@ class Syncer:
         index = self._career_rows()
         for key in [k for k in index.by_key if k not in self.content.career]:
             self._archive_career_key(key)
+
+
+def _file_name(block: dict) -> str:
+    return (block.get("file") or {}).get("name") or ""
+
+
+def _has_resume_label(block: dict) -> bool:
+    # Notion may add the extension to the name it shows.
+    return _file_name(block) in (RESUME_LABEL, f"{RESUME_LABEL}.pdf")
 
 
 def _short(text: str, limit: int = 60) -> str:
