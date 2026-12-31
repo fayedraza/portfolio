@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import pytest
 
+from portfolio_sync.config import Target
 from portfolio_sync.content import (
     ContentError, load_content, parse_about, parse_career, parse_project, validate,
 )
+from portfolio_sync.mapping import about_blocks
 from samples import (
     ALLOWED, PROJECT_PATH, career_entry, career_yaml, make_content, make_project, project_md,
 )
@@ -80,6 +82,16 @@ def test_manage_subpages_must_be_boolean():
 
 
 # --------------------------------------------------------------------- about
+def test_about_bullets_become_list_items():
+    about = parse_about("---\nheading: Hi\n---\nIntro - with\na dash.\n\n- One\n  goes on.\n- **Two**.\n")
+    assert about.paragraphs == ("Intro - with a dash.", "- One goes on.", "- **Two**.")
+    blocks = about_blocks(about, Target("staging", "h", "p", "g", "c"))
+    assert [(kind, "".join(run["text"]["content"] for run in runs)) for kind, runs in blocks] == [
+        ("heading_2", "Hi"), ("paragraph", "Intro - with a dash."),
+        ("bulleted_list_item", "One goes on."), ("bulleted_list_item", "Two."),
+    ]
+
+
 def test_parse_about_paragraphs_and_links():
     from samples import ABOUT_MD
 

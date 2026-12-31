@@ -174,10 +174,12 @@ def parse_about(text: str, source: str = ABOUT_PATH) -> About:
         if page and page not in LINK_TARGETS:
             raise ContentError(f"{source}: links[{i}].notion_page must be one of {', '.join(LINK_TARGETS)}")
         links.append(Link(str(item["label"]), str(url) if url else None, str(page) if page else None))
+    # A line that starts with "- " begins a bullet; it keeps that prefix. Other lines are joined.
     paragraphs = tuple(
-        " ".join(line.strip() for line in chunk.splitlines()).strip()
+        " ".join(line.strip() for line in part.splitlines()).strip()
         for chunk in re.split(r"\n\s*\n", body.strip())
-        if chunk.strip()
+        for part in re.split(r"\n(?=- )", chunk)
+        if part.strip()
     )
     if not paragraphs:
         raise ContentError(f"{source}: the body needs at least one paragraph")

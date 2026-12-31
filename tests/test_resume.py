@@ -120,3 +120,13 @@ def test_the_resume_file_is_checked(tmp_path, data, problem):
         (tmp_path / RESUME).write_bytes(data)
     _, errors = load_content(tmp_path)
     assert (problem in errors[0]) if problem else errors == []
+
+
+def test_switching_the_text_to_bullets_keeps_the_resume_below_it(home, settings):  # noqa: F811
+    stub = home("Resume", old=PDF)
+    stub.on("DELETE", r"blocks/p1", {})
+    _sync(settings, About("About me", ("- One.", "- Two."), (), RESUME))
+    add, remove = sorted(stub.writes(), key=lambda c: c.method == "DELETE")
+    assert add.body["after"] == "h1"
+    assert [b["type"] for b in add.body["children"]] == ["bulleted_list_item"] * 2
+    assert remove.path == "blocks/p1"
