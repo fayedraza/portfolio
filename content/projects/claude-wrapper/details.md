@@ -20,23 +20,25 @@ Each project was planned, written and pushed to GitHub with Claude Wrapper, in t
 
 ## Expected vs. actual: tokens, cost and time
 
-I've started checking the estimates against real runs. These seven runs came first, with the estimate formula the app used at the time. Each cell shows **expected → actual**.
+I've started checking the estimates against real runs. These are nine completed runs, each with the estimate formula the app used at the time. I changed the formula after run 7. Each cell shows **expected → actual**.
 
-| Run | Agents | Tokens | Cost | Time |
-|---|---|---|---|---|
-| 1* | 8 | 564K → 390K | $4.96 → $3.85 | 22 → 18 min |
-| 2* | 8 | 677K → 482K | $5.54 → $4.95 | 24 → 24 min |
-| 3 | 11 | 992K → 827K | $7.44 → $6.48 | 22 → 22 min |
-| 4* | 10 | 824K → 1,106K | $6.64 → $7.76 | 25 → 30 min |
-| 5* | 9 | 754K → 546K | $6.30 → $5.19 | 16 → 17 min |
-| 6* | 6 | 386K → 193K | $3.48 → $2.10 | 11 → 9 min |
-| 7* | 8 | 661K → 274K | $5.16 → $2.23 | 15 → 7 min |
+| Run | Formula | Agents | Tokens | Cost | Time |
+|---|---|---|---|---|---|
+| 1* | Earlier | 8 | 564K → 390K | $4.96 → $3.85 | 22 → 18 min |
+| 2* | Earlier | 8 | 677K → 482K | $5.54 → $4.95 | 24 → 24 min |
+| 3 | Earlier | 11 | 992K → 827K | $7.44 → $6.48 | 22 → 22 min |
+| 4* | Earlier | 10 | 824K → 1,106K | $6.64 → $7.76 | 25 → 30 min |
+| 5* | Earlier | 9 | 754K → 546K | $6.30 → $5.19 | 16 → 17 min |
+| 6* | Earlier | 6 | 386K → 193K | $3.48 → $2.10 | 11 → 9 min |
+| 7* | Earlier | 8 | 661K → 274K | $5.16 → $2.23 | 15 → 7 min |
+| 8* | Today's | 9 | 701K → 993K | $4.66 → $7.03 | 16 → 30 min |
+| 9 | Today's | 8 | 699K → 868K | $4.48 → $4.38 | 13 → 12 min |
 
-Runs marked * had a token estimate that was off by more than 25%. These misses are why I changed the formula after run 7. Run 3 looks close, but only because one agent's missing tool calls were hidden by estimates that were too high for others.
+Runs marked * had a token estimate that was off by more than 25%. The misses in runs 1 to 7 are why I changed the formula. Run 3 looks close, but only because one agent's missing tool calls were hidden by estimates that were too high for others.
 
 ### After changing the formula
 
-This is how many of the same seven runs come within 25% of the actual figure:
+This is how many of runs 1 to 7 come within 25% of the actual figure:
 
 |  | Formula at the time | Today's formula |
 |---|---|---|
@@ -46,16 +48,9 @@ This is how many of the same seven runs come within 25% of the actual figure:
 
 Run 7, a small addition to an existing project, is the one that's still well off.
 
-### New runs with today's formula
+### What the new runs showed
 
-These two runs built the pipeline that keeps this page up to date. They're the first ones the formula hadn't already seen, so they're the real test.
-
-| Run | Agents | Tokens | Time | Actual cost |
-|---|---|---|---|---|
-| 8 | 9 | 701K → 993K | 16 → 30 min | $7.03 |
-| 9 | 8 | 699K → 868K | 13 → 12 min | $4.38 |
-
-Both used more tokens than expected: 42% more in run 8 and 24% more in run 9. Only 10 of their 17 agents came within 1.5 times of the actual figure. In the runs used to tune the formula, it was 50 of 61.
+Runs 8 and 9 built the pipeline that keeps this page up to date. The formula hadn't seen them before, so they're its first real test. Both used more tokens than expected: 42% more in run 8 and 24% more in run 9. Only 10 of their 17 agents came within 1.5 times of the actual figure. In the runs used to tune the formula, it was 50 of 61.
 
 - **Tool calls used more than the formula allows.** It adds the same amount for every research agent. The two agents that read Notion made 14 and 13 tool calls, and went over by 147K and 189K tokens.
 - **Answering an agent's questions isn't counted.** Each answer sends its conversation again. The two agents that stopped most often for my answers used 2.2 and 2.6 times their estimates.
