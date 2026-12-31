@@ -66,7 +66,7 @@ Do this **before** duplicating the page in step 5, so that the staging copy gets
 
 The sync uses `Key` to match rows to files. Today no row has a `Key`, so on each target's first sync the rows are matched another way, and their `Key` is then filled in. The exact fallback rule is in `sync/portfolio_sync/mapping.py`. If the plan in step 7 shows a **create** line for an entry that already exists in Notion, the fallback didn't match it. Compare that entry's fields (name, organization, period, GitHub URL) with Notion before you sync.
 
-While you're there, delete the blank "New page" row in the gallery by hand. It shows as an empty card, and the sync doesn't manage it.
+**Keep the blank "New page" row in the gallery.** The "Projects" page lives inside it, so that Projects shows only once on the home page, as the link next to GitHub. Deleting the row also deletes Projects and its write-ups. The gallery view hides the row with the filter **Name is not empty**. Both copies are set up this way, and the sync doesn't manage the row or the filter.
 
 ---
 
