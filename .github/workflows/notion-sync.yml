@@ -1,18 +1,8 @@
 name: Notion sync
 
 on:
+  # Every PR: "Validate content" is required to merge, so it must always report a result.
   pull_request:
-    paths:
-      - "content/**"
-      - "config/**"
-      - "schema/**"
-      - "templates/**"
-      - "sync/**"
-      - "tests/**"
-      - "claude-setup/**"
-      - "scripts/**"
-      - "pyproject.toml"
-      - ".github/workflows/notion-sync.yml"
   push:
     branches: [main]
     paths:

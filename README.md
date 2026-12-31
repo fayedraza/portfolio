@@ -111,9 +111,10 @@ It checks the following:
 ## Publishing a change
 
 1. Edit on a branch, run `portfolio-sync validate`, commit and open a PR.
-2. Merge to `main`. The workflow then runs:
+2. Merge to `main`. GitHub allows it only once **Validate content** passes. The workflow then runs:
    - **validate**: the unit tests and the same content checks. No secrets needed.
-   - **stage**: in the `notion-staging` environment, with the staging token. It syncs
+   - **stage**: waits for my approval (**Review deployments** in the run), then runs in
+     the `notion-staging` environment, with the staging token. It syncs
      what changed since tag `notion/staging` to the private copy, then moves the tag.
      If the sync code (`sync/` or `pyproject.toml`) changed, it does a full reconcile.
      The job summary shows a table of every entity and what changed.
@@ -124,7 +125,7 @@ It checks the following:
    choose **Run workflow** on `main`, tick **publish** and run it. It syncs staging
    again, then updates the live page and moves `notion/production`.
    - It also needs the repository variable `PRODUCTION_ENABLED` to be `true`.
-   - If the `production` environment has required reviewers, it waits for approval too.
+   - It waits for approval twice: first for staging, then for `production`.
 
 **A merge never changes the live page.** Each publish includes everything on `main`
 that isn't live yet.

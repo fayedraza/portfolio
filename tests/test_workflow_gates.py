@@ -144,6 +144,13 @@ def test_mass_archive_only_from_the_dispatch_input():
             assert "inputs.allow_mass_archive" in line, f"unconditional mass archive: {line.strip()}"
 
 
+def test_the_required_check_runs_on_every_pull_request(wf):
+    # A required check that is skipped by a path filter blocks the PR forever.
+    assert "pull_request" in wf[True] and not wf[True]["pull_request"]
+    assert wf["jobs"]["validate"]["name"] == "Validate content"
+    assert "if" not in wf["jobs"]["validate"]
+
+
 # --- what a merge syncs -----------------------------------------------------
 
 def test_a_merge_that_changes_content_or_code_starts_a_run(wf):
