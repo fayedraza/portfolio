@@ -10,9 +10,9 @@ dates:
 language: Python
 topics: [AI agents]
 github: https://github.com/fayedraza/Movie-Idea-Generator-Agent
-front_image: https://raw.githubusercontent.com/fayedraza/portfolio/main/content/images/movie-idea-generator-agent-cover.png
+front_image: https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-cover.png
 ---
-![From a prompt to a movie idea](https://raw.githubusercontent.com/fayedraza/portfolio/main/content/images/movie-idea-generator-agent-cover.png)
+![From a prompt to a movie idea](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-cover.png)
 
 ## What is it?
 
@@ -29,7 +29,7 @@ It's a small project in two parts: the idea generator, which runs in the termina
 
 ## How it works
 
-![How a prompt becomes a movie idea](https://raw.githubusercontent.com/fayedraza/portfolio/main/content/images/movie-idea-generator-agent-diagram.png)
+![How a prompt becomes a movie idea](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-diagram.png)
 
 ### 1. Describe what you want
 

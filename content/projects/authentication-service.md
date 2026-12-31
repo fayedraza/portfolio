@@ -10,13 +10,13 @@ dates:
 language: Python
 topics: [AI agents, Security]
 github: https://github.com/fayedraza/authentication-service
-front_image: https://raw.githubusercontent.com/fayedraza/portfolio/main/content/images/authentication-service-cover.png
+front_image: https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-cover.png
 ---
-![Every login is checked, and the suspicious one stands out](https://raw.githubusercontent.com/fayedraza/portfolio/main/content/images/authentication-service-cover.png)
+![Every login is checked, and the suspicious one stands out](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-cover.png)
 
 ## What is it?
 
-Authentication Service is a login system that also looks for fraud. It handles sign-up, login, two-factor codes and API keys, and gives every login event a risk score with the reasons behind it.
+Authentication Service is an AI-powered login system with fraud detection built into its workflow. It handles sign-up, login, two-factor codes and API keys, and gives every login event a risk score with the reasons behind it.
 
 It hasn't been deployed yet. For now it runs on your own computer with Docker, for development and testing.
 
@@ -26,11 +26,12 @@ It hasn't been deployed yet. For now it runs on your own computer with Docker, f
 - **Adds a second step to login.** Two-factor authentication uses a QR code to set up and a 6-digit code to sign in.
 - **Manages API keys.** Developers can create, replace and revoke keys. Each key is shown once, and only a hash of it is stored.
 - **Scores every login for risk.** A separate fraud server rates each event from 0 to 1 and explains why. It can use an AI model or a set of rules.
+- **Simulates suspicious logins.** A Dagger pipeline creates test accounts and logins, scores them, and has an AI agent report on what stands out.
 - **Sorts support tickets.** An AI agent suggests a priority and category for each ticket, and whether to escalate it.
 
 ## How it works
 
-![How a login is checked and scored](https://raw.githubusercontent.com/fayedraza/portfolio/main/content/images/authentication-service-diagram.png)
+![How a login is checked and scored](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-diagram.png)
 
 ### 1. Someone logs in
 
@@ -42,7 +43,7 @@ The API sends each event to a separate server with its own database. That server
 
 ### 3. The event gets a risk score
 
-With AI turned on, the details go to Llama 3.3 on Groq, or to Gemini. The model has to reply in a fixed format: a score, a reason, how confident it is, and whether to raise an alert. If the model is unavailable or over its limit, the rules take over.
+With AI turned on, the details go to Gemini, or to Llama 3.3 on Groq. BAML defines what the model is asked to look for, such as repeated failures or a sudden change of device. It also checks that each reply has the right structure: a score, a reason, how confident the model is, and whether to raise an alert. If the model is unavailable or over its limit, the rules take over.
 
 ### 4. High scores raise an alert
 
@@ -61,9 +62,9 @@ The points add up, to a maximum of 1. Failed two-factor codes count for more, be
 
 ## Simulating fraud
 
-A Dagger pipeline tests the reporting side with made-up data. It creates accounts and logins, including some in the middle of the night, scores them, and has an AI agent write up what looks suspicious. GitHub Actions then opens a pull request with the report.
+A Dagger pipeline creates accounts and logins, including suspicious ones in the middle of the night, and scores each one. An AI agent then writes up the accounts and patterns that stand out, and GitHub Actions opens a pull request with the report.
 
-The scores in this simulation come from simple rules and random numbers, not from real AI models. It shows that the pipeline works, not how accurate the fraud detection is.
+The report is laid out to benchmark Gemini and Llama side by side on the same logins. For now, those model scores are stand-ins made from rules and random numbers. Connecting the real models is the next step.
 
 ## Tech stack
 
@@ -80,7 +81,7 @@ The scores in this simulation come from simple rules and random numbers, not fro
 ## Where it stands
 
 - **Tested on its own, not in production.** 103 tests of the API and fraud scoring pass, but it has never handled real users.
-- **The AI's accuracy isn't measured yet.** That would need labeled examples of real and fraudulent logins.
+- **The model benchmark is set up, but not run with real models yet.** Measuring accuracy also needs logins labeled as normal or suspicious.
 - **Alerts don't reach anyone yet.** Sending the emails is the missing step.
 
 **Code:** [github.com/fayedraza/authentication-service](https://github.com/fayedraza/authentication-service)
