@@ -7,7 +7,8 @@ links:
   notion_page: projects
 resume: content/resume/Fayed_Raza_Resume.pdf
 ---
-- I'm a software engineer at Capital One, where I build and ship real-time fraud detection systems for business clients: Apache Flink streaming apps, PySpark applications and cloud infrastructure. I use AI-assisted workflows to move quickly from spec to production.
-- I'm studying for a master's in Data Science at UC Berkeley, expected in May 2027. There, I've built evaluation pipelines for multimodal LLM question answering, testing different context strategies.
-- I graduated from Rutgers with a BS in Computer Science.
-- In my free time, I build agentic AI projects and read research papers on LLMs.
+I'm a software engineer at Capital One, where I build and ship real-time fraud detection systems for business clients. That includes streaming apps in Apache Flink, PySpark applications and the cloud infrastructure they run on. I use AI-assisted workflows to move quickly from spec to production.
+
+I graduated from Rutgers with a BS in Computer Science, and I'm now studying for a master's in Data Science at UC Berkeley, which I expect to finish in May 2027. There, I've built pipelines that evaluate how well multimodal LLMs answer questions when they're given context in different ways.
+
+In my free time, I build agentic AI projects and read research papers on LLMs.
