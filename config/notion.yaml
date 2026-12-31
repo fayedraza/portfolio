@@ -1,0 +1,27 @@
+# Notion targets and schema rules for the portfolio sync.
+# This file is public: the IDs are useless without NOTION_TOKEN.
+# Any ID can be overridden with NOTION_<TARGET>_<FIELD>, e.g. NOTION_STAGING_HOME_PAGE.
+
+notion_api_version: "2025-09-03"
+model: claude-opus-5-5   # used by the write-up agent; override with CLAUDE_MODEL
+
+targets:
+  production:
+    home_page: 447d0721050a81d49cb9dda1a0fb3a6f
+    projects_page: 447d0721050a8127b446fab4ddfcdcb4
+    gallery_data_source: 447d0721-050a-81be-853e-000bfe9d2c07
+    career_data_source: 447d0721-050a-8163-945a-000b8cf1bdb9
+  staging:
+    # Fill in after duplicating the portfolio into the private "Portfolio – Staging" page.
+    home_page: ""
+    projects_page: ""
+    gallery_data_source: ""
+    career_data_source: ""
+
+# Select / multi-select options that exist in Notion. A new value fails validation
+# until the option is added in Notion (both copies) and here.
+allowed:
+  status: [Current, Past]
+  language: [Python, JavaScript]
+  topic: [AI agents, Web, Security]
+  type: [Job, Education, Certification, Milestone]

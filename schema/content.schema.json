@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fayedraza/portfolio-content/schema/content.schema.json",
+  "title": "Portfolio content",
+  "description": "Structural schema for the files in content/. Validate content/about.md frontmatter against #/$defs/about, each content/projects/*.md frontmatter against #/$defs/project, and content/career.yaml against #/$defs/career. Select and multi-select option values (status, language, topics, type) are intentionally free strings here; the validator checks them against `allowed` in config/notion.yaml so the options live in one place. Cross-field rules the validator must also enforce: project key == file name; career keys unique; dates.end >= dates.start; about.md body has at least one non-empty paragraph; project body is non-empty.",
+  "$defs": {
+    "isoDate": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+      "description": "ISO date as a quoted string, e.g. \"2026-09-07\"."
+    },
+    "key": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 80,
+      "description": "Stable match key written to the hidden Notion \"Key\" property."
+    },
+    "httpsUrl": {
+      "type": "string",
+      "pattern": "^https://[^\\s]+$"
+    },
+    "nonEmptyText": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "selectValue": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[^,]+$",
+      "description": "Notion select option name. Notion rejects commas in option names."
+    },
+    "dateRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start"],
+      "properties": {
+        "start": { "$ref": "#/$defs/isoDate" },
+        "end": { "$ref": "#/$defs/isoDate" }
+      }
+    },
+    "link": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label"],
+      "properties": {
+        "label": { "$ref": "#/$defs/nonEmptyText" },
+        "url": { "$ref": "#/$defs/httpsUrl" },
+        "notion_page": {
+          "type": "string",
+          "enum": ["projects"],
+          "description": "Name of a page in the current target's config, rendered as a page mention."
+        }
+      },
+      "oneOf": [
+        { "required": ["url"], "not": { "required": ["notion_page"] } },
+        { "required": ["notion_page"], "not": { "required": ["url"] } }
+      ]
+    },
+    "about": {
+      "title": "content/about.md frontmatter",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["heading"],
+      "properties": {
+        "heading": { "$ref": "#/$defs/nonEmptyText" },
+        "links": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/link" }
+        }
+      }
+    },
+    "project": {
+      "title": "content/projects/<key>.md frontmatter (gallery row)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "name", "summary", "status", "dates", "language", "topics", "github"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "name": { "$ref": "#/$defs/nonEmptyText" },
+        "icon": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "A single emoji."
+        },
+        "summary": {
+          "allOf": [{ "$ref": "#/$defs/nonEmptyText" }],
+          "maxLength": 300,
+          "description": "One sentence shown on the gallery card."
+        },
+        "status": { "$ref": "#/$defs/selectValue" },
+        "dates": { "$ref": "#/$defs/dateRange" },
+        "language": { "$ref": "#/$defs/selectValue" },
+        "topics": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/selectValue" }
+        },
+        "github": {
+          "type": "string",
+          "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?$"
+        },
+        "front_image": { "$ref": "#/$defs/httpsUrl" },
+        "writeup_title": { "$ref": "#/$defs/nonEmptyText" },
+        "manage_subpages": { "type": "boolean", "default": false }
+      }
+    },
+    "careerEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "name", "organization", "type", "period", "dates", "current"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "name": { "$ref": "#/$defs/nonEmptyText" },
+        "organization": { "$ref": "#/$defs/nonEmptyText" },
+        "type": { "$ref": "#/$defs/selectValue" },
+        "period": { "$ref": "#/$defs/nonEmptyText" },
+        "dates": { "$ref": "#/$defs/dateRange" },
+        "current": { "type": "boolean" },
+        "highlights": { "type": "string" }
+      }
+    },
+    "career": {
+      "title": "content/career.yaml",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/careerEntry" }
+    }
+  }
+}

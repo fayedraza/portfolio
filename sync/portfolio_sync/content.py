@@ -1,0 +1,326 @@
+"""Parse and validate content/: about.md, projects/<slug>.md and career.yaml."""
+from __future__ import annotations
+
+import datetime as _dt
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+ABOUT_PATH = "content/about.md"
+CAREER_PATH = "content/career.yaml"
+PROJECTS_DIR = "content/projects"
+LINK_TARGETS = ("projects",)
+OPTION_KINDS = ("status", "language", "topic", "type")
+
+ABOUT_FIELDS = frozenset({"heading", "links"})
+LINK_FIELDS = frozenset({"label", "url", "notion_page"})
+DATE_FIELDS = frozenset({"start", "end"})
+PROJECT_FIELDS = frozenset({
+    "key", "name", "icon", "summary", "status", "dates", "language", "topics",
+    "github", "front_image", "writeup_title", "manage_subpages",
+})
+CAREER_FIELDS = frozenset({
+    "key", "name", "organization", "type", "period", "dates", "current", "highlights",
+})
+
+SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+FRONTMATTER_RE = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)(.*)\Z", re.S)
+
+
+class ContentError(Exception):
+    """A content file is malformed."""
+
+
+@dataclass(frozen=True)
+class Link:
+    label: str
+    url: str | None = None
+    notion_page: str | None = None
+
+
+@dataclass(frozen=True)
+class About:
+    heading: str
+    paragraphs: tuple[str, ...]
+    links: tuple[Link, ...]
+
+
+@dataclass(frozen=True)
+class Project:
+    key: str
+    name: str
+    summary: str
+    status: str
+    start: str
+    end: str | None
+    language: str
+    topics: tuple[str, ...]
+    github: str
+    writeup_title: str
+    icon: str | None
+    front_image: str | None
+    manage_subpages: bool
+    body: str
+    source: str
+
+
+@dataclass(frozen=True)
+class CareerEntry:
+    key: str
+    name: str
+    organization: str
+    type: str
+    period: str
+    start: str
+    end: str | None
+    current: bool
+    highlights: str
+
+
+@dataclass
+class Content:
+    about: About | None = None
+    projects: dict[str, Project] = field(default_factory=dict)
+    career: dict[str, CareerEntry] = field(default_factory=dict)
+
+
+def split_frontmatter(text: str, source: str) -> tuple[dict, str]:
+    match = FRONTMATTER_RE.match(text.lstrip("\ufeff"))
+    if not match:
+        raise ContentError(f"{source}: missing YAML frontmatter between '---' lines")
+    try:
+        meta = yaml.safe_load(match.group(1)) or {}
+    except yaml.YAMLError as exc:
+        raise ContentError(f"{source}: invalid frontmatter: {exc}") from exc
+    if not isinstance(meta, dict):
+        raise ContentError(f"{source}: frontmatter must be a mapping")
+    return meta, match.group(2)
+
+
+def _check_fields(meta: dict, allowed: frozenset, where: str) -> None:
+    unknown = sorted(str(k) for k in meta if k not in allowed)
+    if unknown:
+        raise ContentError(
+            f"{where}: unknown field(s) {', '.join(repr(u) for u in unknown)} "
+            f"(allowed: {', '.join(sorted(allowed))})"
+        )
+
+
+def _require(meta: dict, name: str, source: str) -> str:
+    value = meta.get(name)
+    if value is None or str(value).strip() == "":
+        raise ContentError(f"{source}: '{name}' is required")
+    return str(value).strip()
+
+
+def _date(value, label: str, source: str) -> str | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, _dt.datetime):
+        return value.date().isoformat()
+    if isinstance(value, _dt.date):
+        return value.isoformat()
+    if isinstance(value, str):
+        try:
+            return _dt.date.fromisoformat(value.strip()).isoformat()
+        except ValueError:
+            pass
+    raise ContentError(f"{source}: {label} must be a date like \"2026-09-07\", got {value!r}")
+
+
+def _dates(meta: dict, source: str) -> tuple[str, str | None]:
+    dates = meta.get("dates") or {}
+    if not isinstance(dates, dict):
+        raise ContentError(f"{source}: 'dates' must be a mapping with start and end")
+    _check_fields(dates, DATE_FIELDS, f"{source}: dates")
+    start = _date(dates.get("start"), "dates.start", source)
+    if not start:
+        raise ContentError(f"{source}: 'dates.start' is required")
+    return start, _date(dates.get("end"), "dates.end", source)
+
+
+def _bool(meta: dict, name: str, source: str, default: bool = False) -> bool:
+    value = meta.get(name, default)
+    if not isinstance(value, bool):
+        raise ContentError(f"{source}: '{name}' must be true or false")
+    return value
+
+
+def parse_about(text: str, source: str = ABOUT_PATH) -> About:
+    meta, body = split_frontmatter(text, source)
+    _check_fields(meta, ABOUT_FIELDS, source)
+    heading = str(meta.get("heading") or "About me").strip()
+    links = []
+    for i, item in enumerate(meta.get("links") or []):
+        if not isinstance(item, dict) or not item.get("label"):
+            raise ContentError(f"{source}: links[{i}] needs a label")
+        _check_fields(item, LINK_FIELDS, f"{source}: links[{i}]")
+        url, page = item.get("url"), item.get("notion_page")
+        if bool(url) == bool(page):
+            raise ContentError(f"{source}: links[{i}] needs exactly one of url or notion_page")
+        if page and page not in LINK_TARGETS:
+            raise ContentError(f"{source}: links[{i}].notion_page must be one of {', '.join(LINK_TARGETS)}")
+        links.append(Link(str(item["label"]), str(url) if url else None, str(page) if page else None))
+    paragraphs = tuple(
+        " ".join(line.strip() for line in chunk.splitlines()).strip()
+        for chunk in re.split(r"\n\s*\n", body.strip())
+        if chunk.strip()
+    )
+    if not paragraphs:
+        raise ContentError(f"{source}: the body needs at least one paragraph")
+    return About(heading=heading, paragraphs=paragraphs, links=tuple(links))
+
+
+def parse_project(text: str, source: str) -> Project:
+    meta, body = split_frontmatter(text, source)
+    _check_fields(meta, PROJECT_FIELDS, source)
+    key = _require(meta, "key", source)
+    if not SLUG_RE.match(key):
+        raise ContentError(f"{source}: key '{key}' must be lowercase words joined by '-'")
+    name = _require(meta, "name", source)
+    start, end = _dates(meta, source)
+    topics = meta.get("topics") or []
+    if isinstance(topics, str):
+        topics = [topics]
+    if not isinstance(topics, list):
+        raise ContentError(f"{source}: 'topics' must be a list")
+    topics = [str(t).strip() for t in topics if str(t).strip()]
+    if not topics:
+        raise ContentError(f"{source}: 'topics' needs at least one topic")
+    if len(set(topics)) != len(topics):
+        raise ContentError(f"{source}: 'topics' lists the same topic twice")
+    return Project(
+        key=key,
+        name=name,
+        summary=_require(meta, "summary", source),
+        status=_require(meta, "status", source),
+        start=start,
+        end=end,
+        language=_require(meta, "language", source),
+        topics=tuple(topics),
+        github=_require(meta, "github", source),
+        writeup_title=str(meta.get("writeup_title") or name).strip(),
+        icon=str(meta["icon"]).strip() if meta.get("icon") else None,
+        front_image=str(meta["front_image"]).strip() if meta.get("front_image") else None,
+        manage_subpages=_bool(meta, "manage_subpages", source),
+        body=body.strip("\n"),
+        source=source,
+    )
+
+
+def parse_career(text: str, source: str = CAREER_PATH) -> list[CareerEntry]:
+    try:
+        data = yaml.safe_load(text) or []
+    except yaml.YAMLError as exc:
+        raise ContentError(f"{source}: invalid YAML: {exc}") from exc
+    if isinstance(data, dict):
+        data = data.get("entries") or []
+    if not isinstance(data, list):
+        raise ContentError(f"{source}: expected a list of entries")
+    entries = []
+    for i, item in enumerate(data):
+        where = f"{source} entry {i + 1}"
+        if not isinstance(item, dict):
+            raise ContentError(f"{where}: must be a mapping")
+        _check_fields(item, CAREER_FIELDS, where)
+        key = _require(item, "key", where)
+        if not SLUG_RE.match(key):
+            raise ContentError(f"{where}: key '{key}' must be lowercase words joined by '-'")
+        start, end = _dates(item, where)
+        entries.append(
+            CareerEntry(
+                key=key,
+                name=_require(item, "name", where),
+                organization=str(item.get("organization") or "").strip(),
+                type=_require(item, "type", where),
+                period=_require(item, "period", where),
+                start=start,
+                end=end,
+                current=_bool(item, "current", where),
+                highlights=str(item.get("highlights") or "").strip(),
+            )
+        )
+    return entries
+
+
+def is_project_path(path: str) -> bool:
+    if not path.startswith(PROJECTS_DIR + "/") or not path.endswith(".md"):
+        return False
+    name = path[len(PROJECTS_DIR) + 1:]
+    return "/" not in name and not name.startswith("_")
+
+
+def load_content(root: Path) -> tuple[Content, list[str]]:
+    content, errors = Content(), []
+    about_file = root / ABOUT_PATH
+    if about_file.is_file():
+        try:
+            content.about = parse_about(about_file.read_text(encoding="utf-8"))
+        except ContentError as exc:
+            errors.append(str(exc))
+    projects_dir = root / PROJECTS_DIR
+    if projects_dir.is_dir():
+        for path in sorted(projects_dir.glob("*.md")):
+            rel = path.relative_to(root).as_posix()
+            if not is_project_path(rel):
+                continue
+            try:
+                project = parse_project(path.read_text(encoding="utf-8"), rel)
+            except ContentError as exc:
+                errors.append(str(exc))
+                continue
+            if project.key in content.projects:
+                errors.append(f"{rel}: key '{project.key}' is also used by {content.projects[project.key].source}")
+                continue
+            content.projects[project.key] = project
+            if path.stem != project.key:
+                errors.append(
+                    f"{rel}: key '{project.key}' must match the file name (rename the file to "
+                    f"{project.key}.md, or set key: {path.stem} if this is a different project)"
+                )
+    career_file = root / CAREER_PATH
+    if career_file.is_file():
+        try:
+            for entry in parse_career(career_file.read_text(encoding="utf-8")):
+                if entry.key in content.career:
+                    errors.append(f"{CAREER_PATH}: duplicate key '{entry.key}'")
+                    continue
+                content.career[entry.key] = entry
+        except ContentError as exc:
+            errors.append(str(exc))
+    return content, errors
+
+
+def validate(content: Content, allowed: dict[str, list[str]]) -> list[str]:
+    errors: list[str] = []
+    for kind in OPTION_KINDS:
+        if kind not in allowed:
+            errors.append(
+                f"config/notion.yaml: allowed.{kind} is missing; list the {kind} options that exist in Notion"
+            )
+
+    def check(value: str, kind: str, where: str) -> None:
+        options = allowed.get(kind)
+        if options and value not in options:
+            errors.append(
+                f"{where}: '{value}' is not an allowed {kind} ({', '.join(options)}). "
+                "Add the option in Notion and in config/notion.yaml first."
+            )
+
+    for p in content.projects.values():
+        check(p.status, "status", p.source)
+        check(p.language, "language", p.source)
+        for topic in p.topics:
+            check(topic, "topic", p.source)
+        if p.end and p.end < p.start:
+            errors.append(f"{p.source}: dates.end is before dates.start")
+        for name, url in (("github", p.github), ("front_image", p.front_image)):
+            if url and not url.startswith("https://"):
+                errors.append(f"{p.source}: {name} must be an https:// URL")
+    for c in content.career.values():
+        check(c.type, "type", f"{CAREER_PATH} '{c.key}'")
+        if c.end and c.end < c.start:
+            errors.append(f"{CAREER_PATH} '{c.key}': dates.end is before dates.start")
+    return errors

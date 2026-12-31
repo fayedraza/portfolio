@@ -1,0 +1,86 @@
+"""Helpers for Notion rich text: plain text, light inline Markdown, page mentions."""
+from __future__ import annotations
+
+import re
+
+MAX_TEXT = 2000
+_INLINE = re.compile(r"\*\*(.+?)\*\*|\[([^\]]+)\]\((https?://[^)\s]+)\)")
+
+
+def text_runs(content: str, *, bold: bool = False, link: str | None = None) -> list[dict]:
+    runs = []
+    for i in range(0, len(content), MAX_TEXT):
+        run: dict = {
+            "type": "text",
+            "text": {"content": content[i:i + MAX_TEXT], "link": {"url": link} if link else None},
+        }
+        if bold:
+            run["annotations"] = {"bold": True}
+        runs.append(run)
+    return runs
+
+
+def plain_rich_text(content: str | None) -> list[dict]:
+    return text_runs(content) if content else []
+
+
+def inline_rich_text(md: str) -> list[dict]:
+    """Supports **bold** and [label](https://url); everything else is literal text."""
+    out: list[dict] = []
+    pos = 0
+    for match in _INLINE.finditer(md):
+        if match.start() > pos:
+            out += text_runs(md[pos:match.start()])
+        if match.group(1) is not None:
+            out += text_runs(match.group(1), bold=True)
+        else:
+            out += text_runs(match.group(2), link=match.group(3))
+        pos = match.end()
+    if pos < len(md):
+        out += text_runs(md[pos:])
+    return out
+
+
+def page_mention(page_id: str) -> dict:
+    return {"type": "mention", "mention": {"type": "page", "page": {"id": page_id}}}
+
+
+def mentioned_page_id(run: dict) -> str | None:
+    if run.get("type") != "mention":
+        return None
+    mention = run.get("mention") or {}
+    if mention.get("type") != "page":
+        return None
+    return (mention.get("page") or {}).get("id", "").replace("-", "").lower() or None
+
+
+def to_plain(rich: list[dict] | None) -> str:
+    parts = []
+    for run in rich or []:
+        if "plain_text" in run:
+            parts.append(run["plain_text"])
+        else:
+            parts.append((run.get("text") or {}).get("content", ""))
+    return "".join(parts)
+
+
+def signature(rich: list[dict] | None) -> tuple:
+    """Comparable form of rich text: text runs (merged), links, bold and page mentions."""
+    sig: list[tuple] = []
+    for run in rich or []:
+        page_id = mentioned_page_id(run)
+        if page_id:
+            sig.append(("m", page_id))
+            continue
+        if run.get("type") == "mention":
+            sig.append(("m?", run.get("plain_text", "")))
+            continue
+        text = run.get("text") or {}
+        content = text.get("content", run.get("plain_text", ""))
+        link = (text.get("link") or {}).get("url")
+        bold = bool((run.get("annotations") or {}).get("bold"))
+        if sig and sig[-1][0] == "t" and sig[-1][2] == link and sig[-1][3] == bold:
+            sig[-1] = ("t", sig[-1][1] + content, link, bold)
+        else:
+            sig.append(("t", content, link, bold))
+    return tuple(sig)

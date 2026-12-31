@@ -1,0 +1,232 @@
+"""Parsing and validation of content/ (portfolio_sync.content)."""
+from __future__ import annotations
+
+import pytest
+
+from portfolio_sync.content import (
+    ContentError, load_content, parse_about, parse_career, parse_project, validate,
+)
+from samples import (
+    ALLOWED, PROJECT_PATH, career_entry, career_yaml, make_content, make_project, project_md,
+)
+
+
+# ------------------------------------------------------------------ projects
+def test_parse_project_reads_frontmatter_and_body():
+    p = make_project()
+    assert p.key == "movie-idea-generator"
+    assert (p.start, p.end) == ("2026-01-01", "2026-02-01")
+    assert p.topics == ("AI agents",)
+    assert p.icon == "🎬"
+    assert p.manage_subpages is False
+    assert p.body.startswith("## What is it?")
+    assert p.source == PROJECT_PATH
+
+
+def test_single_topic_string_becomes_tuple():
+    assert make_project(topics="Web").topics == ("Web",)
+
+
+def test_end_date_is_optional():
+    p = make_project(dates={"start": "2026-01-01"})
+    assert p.end is None
+
+
+def test_unquoted_dates_are_normalised():
+    # content.py accepts YAML date objects; templates/README.md says they fail. See findings.
+    text = project_md().replace("'2026-01-01'", "2026-01-01")
+    assert "start: 2026-01-01" in text
+    assert parse_project(text, PROJECT_PATH).start == "2026-01-01"
+
+
+def test_writeup_title_defaults_to_name():
+    # templates/project.md documents writeup_title as optional, defaulting to name.
+    p = make_project(writeup_title=None)
+    assert p.writeup_title == "Movie Idea Generator"
+
+
+@pytest.mark.parametrize(
+    "text, message",
+    [
+        ("no frontmatter here", "missing YAML frontmatter"),
+        ("---\nkey: [unclosed\n---\nbody", "invalid frontmatter"),
+        ("---\n- a list\n---\nbody", "must be a mapping"),
+    ],
+)
+def test_malformed_frontmatter(text, message):
+    with pytest.raises(ContentError, match=message):
+        parse_project(text, PROJECT_PATH)
+
+
+@pytest.mark.parametrize("key", ["Movie-Idea", "movie_idea", "movie--idea", "-movie"])
+def test_bad_keys_are_rejected(key):
+    with pytest.raises(ContentError, match="lowercase words"):
+        parse_project(project_md(key=key), PROJECT_PATH)
+
+
+@pytest.mark.parametrize("field", ["key", "name", "summary", "status", "language", "github"])
+def test_required_fields(field):
+    with pytest.raises(ContentError, match=f"'{field}' is required"):
+        parse_project(project_md(**{field: None}), PROJECT_PATH)
+
+
+def test_missing_start_date():
+    with pytest.raises(ContentError, match="dates.start"):
+        parse_project(project_md(dates={"end": "2026-02-01"}), PROJECT_PATH)
+
+
+def test_invalid_date_string():
+    with pytest.raises(ContentError, match="must be a date"):
+        parse_project(project_md(dates={"start": "2026-13-01"}), PROJECT_PATH)
+
+
+def test_manage_subpages_must_be_boolean():
+    with pytest.raises(ContentError, match="true or false"):
+        parse_project(project_md(manage_subpages="yes"), PROJECT_PATH)
+
+
+# --------------------------------------------------------------------- about
+def test_parse_about_paragraphs_and_links():
+    from samples import ABOUT_MD
+
+    about = parse_about(ABOUT_MD)
+    assert about.heading == "About me"
+    assert about.paragraphs == ("I build things with Python.", "I study things.")
+    assert [(link.label, link.url, link.notion_page) for link in about.links] == [
+        ("GitHub", "https://github.com/u", None),
+        ("Projects", None, "projects"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "link, message",
+    [
+        ('{ label: X, url: "https://x.dev", notion_page: projects }', "exactly one of"),
+        ("{ label: X }", "exactly one of"),
+        ("{ url: \"https://x.dev\" }", "needs a label"),
+        ("{ label: X, notion_page: nowhere }", "notion_page must be one of"),
+    ],
+)
+def test_about_link_errors(link, message):
+    text = f"---\nheading: About me\nlinks:\n  - {link}\n---\nHello.\n"
+    with pytest.raises(ContentError, match=message):
+        parse_about(text)
+
+
+# -------------------------------------------------------------------- career
+def test_parse_career_list_form():
+    (entry,) = parse_career(career_yaml([career_entry(highlights=None)]))
+    assert entry.key == "acme-intern-2022"
+    assert (entry.start, entry.end) == ("2022-06-01", "2022-08-31")
+    assert entry.highlights == ""
+    assert entry.current is False
+
+
+def test_parse_career_entries_mapping_form():
+    text = "entries:\n" + "\n".join("  " + line for line in career_yaml([career_entry()]).splitlines())
+    assert [e.key for e in parse_career(text)] == ["acme-intern-2022"]
+
+
+def test_career_entry_must_be_mapping():
+    with pytest.raises(ContentError, match="entry 1: must be a mapping"):
+        parse_career("- just a string\n")
+
+
+def test_career_current_must_be_boolean():
+    with pytest.raises(ContentError, match="'current' must be true or false"):
+        parse_career(career_yaml([career_entry(current="no")]))
+
+
+# -------------------------------------------------------------- load_content
+def _write(root, rel, text):
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def test_load_content_ignores_underscore_files(tmp_path):
+    _write(tmp_path, PROJECT_PATH, project_md())
+    _write(tmp_path, "content/projects/_draft.md", "not even frontmatter")
+
+    content, errors = load_content(tmp_path)
+
+    assert errors == []
+    assert list(content.projects) == ["movie-idea-generator"]
+
+
+def test_load_content_reports_duplicate_project_keys(tmp_path):
+    _write(tmp_path, PROJECT_PATH, project_md())
+    _write(tmp_path, "content/projects/copy.md", project_md())
+
+    content, errors = load_content(tmp_path)
+
+    assert len(content.projects) == 1
+    assert any("also used by" in e for e in errors)
+
+
+def test_load_content_reports_duplicate_career_keys(tmp_path):
+    _write(tmp_path, "content/career.yaml", career_yaml([career_entry(), career_entry()]))
+
+    _, errors = load_content(tmp_path)
+
+    assert errors == ["content/career.yaml: duplicate key 'acme-intern-2022'"]
+
+
+def test_load_content_collects_every_error(tmp_path):
+    _write(tmp_path, "content/projects/a.md", "no frontmatter")
+    _write(tmp_path, "content/projects/b.md", project_md(key="b", summary=None))
+    _write(tmp_path, "content/about.md", "no frontmatter")
+
+    _, errors = load_content(tmp_path)
+
+    assert len(errors) == 3
+
+
+# ------------------------------------------------------------------ validate
+def test_valid_content_has_no_errors():
+    content = make_content([(PROJECT_PATH, project_md())], career=career_yaml([career_entry()]))
+    assert validate(content, ALLOWED) == []
+
+
+@pytest.mark.parametrize(
+    "changes, expected",
+    [
+        ({"status": "Paused"}, "'Paused' is not an allowed status"),
+        ({"language": "Go"}, "'Go' is not an allowed language"),
+        ({"topics": ["AI agents", "Robots"]}, "'Robots' is not an allowed topic"),
+        ({"dates": {"start": "2026-02-01", "end": "2026-01-01"}}, "dates.end is before dates.start"),
+        ({"github": "http://github.com/u/x"}, "github must be an https:// URL"),
+        ({"front_image": "http://example.com/x.png"}, "front_image must be an https:// URL"),
+    ],
+)
+def test_project_validation_errors(changes, expected):
+    content = make_content([(PROJECT_PATH, project_md(**changes))])
+    errors = validate(content, ALLOWED)
+    assert len(errors) == 1
+    assert expected in errors[0]
+    assert errors[0].startswith(PROJECT_PATH)
+
+
+def test_disallowed_value_message_points_to_config():
+    content = make_content([(PROJECT_PATH, project_md(language="Go"))])
+    (error,) = validate(content, ALLOWED)
+    assert "config/notion.yaml" in error
+
+
+@pytest.mark.parametrize(
+    "changes, expected",
+    [
+        ({"type": "Hobby"}, "'Hobby' is not an allowed type"),
+        ({"dates": {"start": "2022-06-01", "end": "2022-01-01"}}, "dates.end is before dates.start"),
+    ],
+)
+def test_career_validation_errors(changes, expected):
+    content = make_content(career=career_yaml([career_entry(**changes)]))
+    (error,) = validate(content, ALLOWED)
+    assert expected in error
+    assert "'acme-intern-2022'" in error
+
+
+def test_kind_without_allowed_list_is_not_checked():
+    content = make_content([(PROJECT_PATH, project_md(language="Go"))])
+    assert validate(content, {**ALLOWED, "language": []}) == []

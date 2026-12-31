@@ -1,0 +1,126 @@
+name: Notion sync
+
+on:
+  pull_request:
+    paths:
+      - "content/**"
+      - "config/**"
+      - "schema/**"
+      - "templates/**"
+      - "sync/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - ".github/workflows/notion-sync.yml"
+  push:
+    branches: [main]
+    paths:
+      - "content/**"
+      - "config/**"
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Full reconcile: treat every entity as changed and archive rows whose Key is gone"
+        type: boolean
+        default: false
+      allow_mass_archive:
+        description: "Allow archiving more than 3 rows, or every keyed row of a database"
+        type: boolean
+        default: false
+
+# Least privilege by default; only the jobs that move marker tags get write access.
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate content
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install ".[dev]"
+      - name: Unit tests (Notion is stubbed; no secrets needed)
+        run: pytest -q
+      - name: Validate content
+        run: portfolio-sync validate
+
+  stage:
+    name: Stage to the private staging copy
+    needs: validate
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: notion-staging
+    concurrency:
+      group: notion-staging
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch marker tags
+        run: git fetch --force --tags origin
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install .
+      - name: Git identity (for the marker tag)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Sync staging
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          # Optional: keep staging IDs out of config/notion.yaml by setting these as environment variables.
+          NOTION_STAGING_HOME_PAGE: ${{ vars.NOTION_STAGING_HOME_PAGE }}
+          NOTION_STAGING_PROJECTS_PAGE: ${{ vars.NOTION_STAGING_PROJECTS_PAGE }}
+          NOTION_STAGING_GALLERY_DATA_SOURCE: ${{ vars.NOTION_STAGING_GALLERY_DATA_SOURCE }}
+          NOTION_STAGING_CAREER_DATA_SOURCE: ${{ vars.NOTION_STAGING_CAREER_DATA_SOURCE }}
+          FULL_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.full && '--full' || '' }}
+          MASS_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_mass_archive && '--allow-mass-archive' || '' }}
+        run: >
+          portfolio-sync sync --target staging $FULL_FLAG $MASS_FLAG
+          --update-tag --push-tag --summary "$GITHUB_STEP_SUMMARY"
+
+  promote:
+    name: Promote to production
+    needs: stage
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://www.notion.so/447d0721050a81d49cb9dda1a0fb3a6f
+    concurrency:
+      group: notion-production
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch marker tags
+        run: git fetch --force --tags origin
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install .
+      - name: Git identity (for the marker tag)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Sync production
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          FULL_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.full && '--full' || '' }}
+          MASS_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_mass_archive && '--allow-mass-archive' || '' }}
+        # Exits 0 with "already includes" when notion/production already contains this commit.
+        run: >
+          portfolio-sync sync --target production $FULL_FLAG $MASS_FLAG
+          --update-tag --push-tag --summary "$GITHUB_STEP_SUMMARY"

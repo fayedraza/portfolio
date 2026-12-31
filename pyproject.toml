@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=69,<81"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "portfolio-notion-sync"
+version = "0.1.0"
+description = "Sync a Notion portfolio page from content/ in this repo."
+readme = { text = "Run `portfolio-sync --help`.", content-type = "text/markdown" }
+requires-python = ">=3.10"
+dependencies = [
+    "notion-client>=2.2,<3",
+    "PyYAML>=6,<7",
+    "python-dotenv>=1,<2",
+]
+
+[project.optional-dependencies]
+# Kept for compatibility with the docs; write-up bodies are converted in code and need nothing extra.
+agent = []
+dev = [
+    "pytest>=8,<9",
+    "httpx>=0.23,<1",
+    "jsonschema>=4.18,<5",
+]
+
+[project.scripts]
+portfolio-sync = "portfolio_sync.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["sync"]
+include = ["portfolio_sync*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

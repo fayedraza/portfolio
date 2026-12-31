@@ -1,0 +1,40 @@
+# Copy entries like these into content/career.yaml.
+# The file is a top-level list. Each entry is one "Career Timeline" row.
+# The sync never writes the formula columns "Bar start" and "Bar end".
+
+# A finished role
+- key: example-intern-2022          # unique, stable match key
+  name: Software Engineer Intern    # "Role or milestone"
+  organization: Example Corp
+  type: Job                         # an allowed Type option: Job | Education | Certification | Milestone
+  period: Jun – Aug 2022            # the text people see
+  dates:
+    start: "2022-06-01"             # quoted ISO dates; they place the bar on the timeline
+    end: "2022-08-31"
+  current: false
+  highlights: >-
+    One or two sentences on what you did and the result.
+
+# A current role: `current: true`. `end` may be omitted; if given, keep it in the
+# future (the live row uses a far-future end so its bar reaches today).
+- key: example-current-role
+  name: Software Engineer
+  organization: Example Corp
+  type: Job
+  period: Aug 2023 – Present
+  dates:
+    start: "2023-08-01"
+    end: "2026-12-31"
+  current: true
+  highlights: >-
+    What you work on and with which technologies.
+
+# A certification: a single day is fine (start only), highlights optional.
+- key: example-cert
+  name: Example Certification
+  organization: Example Vendor
+  type: Certification
+  period: Jan 2022
+  dates:
+    start: "2022-01-15"
+  current: false
