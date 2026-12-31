@@ -29,6 +29,12 @@ It hasn't been deployed yet. For now it runs on your own computer with Docker, f
 - **Simulates suspicious logins.** A Dagger pipeline creates test accounts and logins, scores them, and has an AI agent report on what stands out.
 - **Sorts support tickets.** An AI agent suggests a priority and category for each ticket, and whether to escalate it.
 
+## Why I built it
+
+Accounts still get hacked, even with protections like two-factor authentication. AI adds to the problem, because attackers can use it to break into accounts too.
+
+I wanted to use AI on the defending side: a model that looks for unusual patterns in how someone logs in, so the person can be warned and change their password before more damage is done.
+
 ## How it works
 
 ![How a login is checked and scored](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-diagram.png)
@@ -64,7 +70,7 @@ The points add up, to a maximum of 1. Failed two-factor codes count for more, be
 
 A Dagger pipeline creates accounts and logins, including suspicious ones in the middle of the night, and scores each one. An AI agent then writes up the accounts and patterns that stand out, and GitHub Actions opens a pull request with the report.
 
-The report is laid out to benchmark Gemini and Llama side by side on the same logins. For now, those model scores are stand-ins made from rules and random numbers. Connecting the real models is the next step.
+The report is laid out to benchmark Gemini and Llama side by side on the same logins. For now, those model scores are stand-ins made from rules and random numbers. Running it with the real models is on my to-do list.
 
 ## Tech stack
 
@@ -80,8 +86,11 @@ The report is laid out to benchmark Gemini and Llama side by side on the same lo
 
 ## Where it stands
 
-- **Tested on its own, not in production.** 103 tests of the API and fraud scoring pass, but it has never handled real users.
-- **The model benchmark is set up, but not run with real models yet.** Measuring accuracy also needs logins labeled as normal or suspicious.
-- **Alerts don't reach anyone yet.** Sending the emails is the missing step.
+It works on my own computer, and 103 tests of the API and fraud scoring pass. It hasn't been deployed, so it has never handled real users.
+
+## What's next
+
+- **Warn people directly.** Alerts are only recorded today. The next step is to email the person about the suspicious activity and encourage them to change their password.
+- **Benchmark the AI models.** Run Gemini and Llama on the same logins, labeled as normal or suspicious, to see which one catches more fraud with fewer false alarms.
 
 **Code:** [github.com/fayedraza/authentication-service](https://github.com/fayedraza/authentication-service)
