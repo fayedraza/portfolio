@@ -12,11 +12,11 @@ targets:
     gallery_data_source: 447d0721-050a-81be-853e-000bfe9d2c07
     career_data_source: 447d0721-050a-8163-945a-000b8cf1bdb9
   staging:
-    # Fill in after duplicating the portfolio into the private "Portfolio – Staging" page.
-    home_page: ""
-    projects_page: ""
-    gallery_data_source: ""
-    career_data_source: ""
+    # The private "Portfolio – Staging" page, copied from the live page on 2026-12-31.
+    home_page: 447d0721050a81289a96f6219f8a0ac9
+    projects_page: fcdd0721050a8322b9bb81350d3e0f7a
+    gallery_data_source: 3dad0721-050a-833c-a5bd-87c2a9bca78b
+    career_data_source: cdbd0721-050a-837f-b019-07ab9ffa1941
 
 # Select / multi-select options that exist in Notion. A new value fails validation
 # until the option is added in Notion (both copies) and here.
