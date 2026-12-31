@@ -7,7 +7,7 @@ updated from it only when I ask.
 
 ```
 content/  ──(PR + merge to main)──►  GitHub workflow ──► staging copy (private)
-                                                     └─(my approval)─► live page
+                                                     └─(PRODUCTION_ENABLED + my approval)─► live page
         ▲
         └── /sync-notion in Claude Code: check, preview to staging, trigger publish, review drift
 ```
@@ -15,23 +15,26 @@ content/  ──(PR + merge to main)──►  GitHub workflow ──► staging
 - **`portfolio-sync`** (in `sync/`) is the Python CLI that does the deterministic
   work. It validates `content/`, works out what changed since the last sync, and
   writes to Notion.
-- **`notion-sync`** (in `.claude/`) is a Claude Code subagent that I call with
-  `/sync-notion`. It runs the CLI for me, publishes only by triggering the GitHub
-  workflow, and reads Notion through the Notion MCP server to spot hand edits.
-  It never writes to the live page itself.
+- **`notion-sync`** (source in `claude-setup/`) is a Claude Code subagent that I call
+  with `/sync-notion`. It runs the CLI for me, publishes only by triggering the
+  GitHub workflow, and reads Notion through the Notion MCP server to spot hand
+  edits. It never writes to the live page itself.
+
+**First time? Follow [docs/SETUP.md](docs/SETUP.md).** It's an ordered checklist:
+integrations, export of the live page, the staging copy, GitHub environments,
+the Claude Code agent, and turning on production.
 
 ---
 
 ## Contents
 
 1. [Repo layout](#repo-layout)
-2. [One-time setup](#one-time-setup)
-3. [Editing content](#editing-content)
-4. [Publishing a change](#publishing-a-change)
-5. [Calling the agent](#calling-the-agent)
-6. [Using the CLI directly](#using-the-cli-directly)
-7. [How changes are detected](#how-changes-are-detected)
-8. [Troubleshooting](#troubleshooting)
+2. [Editing content](#editing-content)
+3. [Publishing a change](#publishing-a-change)
+4. [Calling the agent](#calling-the-agent)
+5. [Using the CLI directly](#using-the-cli-directly)
+6. [How changes are detected](#how-changes-are-detected)
+7. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -46,133 +49,12 @@ content/  ──(PR + merge to main)──►  GitHub workflow ──► staging
 | `schema/content.schema.json` | Structural description of the content files |
 | `config/notion.yaml` | Notion page and data-source IDs for each target (`production`, `staging`), plus the allowed select options |
 | `sync/portfolio_sync/` | The `portfolio-sync` CLI |
-| `.claude/agents/notion-sync.md`, `.claude/commands/sync-notion.md` | The on-call agent and its `/sync-notion` command |
-| `.mcp.json` | Hosted Notion MCP server, used read-only by the agent (OAuth, no secret in the file) |
-| `.github/workflows/notion-sync.yml` | validate → stage → **Promote to production** (waits for my approval) |
-| `.env.example` | Template for local secrets. Copy it to `.env`, which is never committed |
-
-Some pieces are planned but may not be in the repo yet. Check before relying on them:
-
-- `sync/portfolio_sync/writeup_agent.py`: writes the write-up page **bodies**. Without
-  it, a sync still updates rows, titles and icons, and warns that bodies were skipped.
-- `sync/bootstrap.py`: exports the current Notion page into `content/` once.
-- `.github/workflows/notion-sync.yml`: the CI pipeline described below.
-
----
-
-## One-time setup
-
-### 1. Install the CLI
-
-Python 3.10 or newer.
-
-```bash
-python -m venv .venv
-source .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install -e ".[agent]"            # or: pip install -e .   (without the write-up agent)
-portfolio-sync --help
-```
-
-### 2. Create a Notion integration
-
-1. Go to Notion → **Settings → Connections → Develop or manage integrations** (notion.so/profile/integrations).
-2. Create an **internal** integration in your workspace. Give it the capabilities
-   *Read content*, *Update content* and *Insert content*.
-3. Copy the **Internal Integration Secret**. This is `NOTION_TOKEN`.
-4. Open the live portfolio page, then **••• → Connections → add your integration**.
-   Sub-pages and inline databases inherit the connection.
-
-### 3. Add a `Key` property to both databases
-
-In the "My projects" gallery and in "Career Timeline", add a **Text** property
-named exactly `Key`. You can hide it from the views. The sync uses it to match
-rows to files.
-
-On the first run, rows without a key are matched another way, and then their
-`Key` is filled in:
-
-- gallery rows by GitHub URL;
-- career rows by Name + Organization + Period.
-
-Until `Key` exists, the sync reports `property 'Key' is missing` and its writes fail.
-
-### 4. Make the private staging copy
-
-1. Duplicate the portfolio page into a **private** page named "Portfolio – Staging".
-   Don't publish it to the web.
-2. Connect the integration to the copy (step 2.4). Make sure the copy's databases
-   also have `Key` (step 3).
-3. Fill in `targets.staging` in `config/notion.yaml`:
-   - `home_page` and `projects_page`: the 32-character IDs at the end of each page's URL.
-   - `gallery_data_source` and `career_data_source`: the **data-source** IDs of the
-     duplicated databases. They are different from production's. Here is one way to
-     read them: open each inline database as a full page, copy the database ID from
-     the URL, and run:
-
-     ```bash
-     curl -s https://api.notion.com/v1/databases/<database-id> \
-       -H "Authorization: Bearer $NOTION_TOKEN" \
-       -H "Notion-Version: 2025-09-03" | python -m json.tool
-     ```
-
-     Copy the `id` under `data_sources`.
-
-If you'd rather keep the staging IDs out of the public repo, leave them blank in
-the YAML. Set `NOTION_STAGING_HOME_PAGE`, `NOTION_STAGING_PROJECTS_PAGE`,
-`NOTION_STAGING_GALLERY_DATA_SOURCE` and `NOTION_STAGING_CAREER_DATA_SOURCE` in
-`.env` instead, and as GitHub secrets too.
-
-### 5. Local secrets
-
-```bash
-cp .env.example .env
-```
-
-| Variable | Needed for |
-|---|---|
-| `NOTION_TOKEN` | Any command that reads or writes Notion (`plan` with comparison, `sync`) |
-| `ANTHROPIC_API_KEY` | The write-up agent (write-up page bodies) |
-| `NOTION_SYNC_TARGET` | Default target when `--target` is omitted. Keep it `staging` |
-
-`.env` is gitignored. Never commit it, and never paste the token into an issue or PR.
-
-### 6. GitHub
-
-In the repo's **Settings**:
-
-- **Secrets and variables → Actions:** add `NOTION_TOKEN` and `ANTHROPIC_API_KEY`
-  (and the staging ID variables, if you chose that route).
-- **Environments → New environment → `production`:** add yourself as a
-  **Required reviewer**. This is what makes "Promote to production" wait for you.
-- **Actions → General → Workflow permissions:** allow read **and write**. The
-  workflow pushes the marker tags `notion/staging` and `notion/production`.
-
-### 7. Claude Code and the Notion MCP server
-
-1. Install Claude Code and open it in this repo folder.
-2. When asked, approve the project MCP server `notion` from `.mcp.json`.
-3. Run `/mcp`, choose `notion` and sign in to Notion in the browser. You only do this once.
-4. Optional: install the GitHub CLI and sign in (`gh auth login`) so that the agent can
-   trigger the production workflow for you. Without it, the agent tells you which
-   button to click.
-
-### 8. First sync
-
-If `sync/bootstrap.py` exists, use it to export the current page into `content/`.
-Otherwise write the files by hand from `templates/`. Then:
-
-1. Set each project's `writeup_title` to the **exact** title of its existing
-   write-up page. That way the first run finds the page instead of creating a new one.
-2. Commit, then preview on staging:
-   ```bash
-   portfolio-sync validate
-   portfolio-sync plan --target staging --full
-   ```
-3. Read the plan:
-   - "matched an existing row" lines are expected the first time;
-   - `archive` lines are not.
-4. Run `/sync-notion staging --full`, or `portfolio-sync sync --target staging --full`.
-5. Check the staging page, then publish (see [Publishing a change](#publishing-a-change)).
+| `sync/bootstrap.py` | One-time, read-only export of the live page into content files ([setup step 4](docs/SETUP.md)) |
+| `tests/` | Unit tests. Notion is stubbed, so no token is needed |
+| `claude-setup/` | Source of the agent, the `/sync-notion` command, the project settings and the MCP config |
+| `scripts/install-claude.sh` | Installs `claude-setup/` into `.claude/` and `.mcp.json` |
+| `.github/workflows/notion-sync.yml` | validate → stage → **Promote to production** (needs `PRODUCTION_ENABLED` and my approval) |
+| `.env.example` | Template for local settings. Copy it to `.env` (gitignored), which holds the **staging** token only |
 
 ---
 
@@ -230,13 +112,17 @@ It checks the following:
 
 1. Edit on a branch, run `portfolio-sync validate`, commit and open a PR.
 2. Merge to `main`. The workflow then runs:
-   - **validate**: the same checks, no secrets needed.
-   - **stage**: syncs what changed since tag `notion/staging` to the private copy,
-     then moves the tag. The job summary shows a table of every entity and what
-     changed, with a link to the staging page.
+   - **validate**: the unit tests and the same content checks. No secrets needed.
+   - **stage**: in the `notion-staging` environment, with the staging token. It syncs
+     what changed since tag `notion/staging` to the private copy, then moves the tag.
+     The job summary shows a table of every entity and what changed.
+     - If staging isn't configured, the job skips with a notice and writes nothing.
+     - The summary always ends with whether production will be promoted.
 3. Look at the staging page.
-4. In the workflow run, open **Review deployments**, tick `production` and choose
-   **Approve and deploy**, or reject. Approval syncs the live page and moves
+4. **Promote to production** runs only when the repository variable
+   `PRODUCTION_ENABLED` is `true` **and** staging actually ran. In the workflow run,
+   open **Review deployments**, tick `production` and choose **Approve and deploy**,
+   or reject. Approval syncs the live page with the production token and moves
    `notion/production`.
 
 The live page changes **only** in step 4. If you reject, the live page stays as it
@@ -252,9 +138,10 @@ To publish without a new merge (for example a full reconcile after changing
 
 ## Calling the agent
 
-Open Claude Code in this repo and use `/sync-notion`. You can also just ask in plain
-words, for example "sync my portfolio to staging" or "what's changed since the last
-publish?"
+Install it once with `scripts/install-claude.sh` ([setup step 9](docs/SETUP.md)).
+Then open Claude Code in this repo and use `/sync-notion`. You can also just ask in
+plain words, for example "sync my portfolio to staging" or "what's changed since the
+last publish?"
 
 | Command | What it does | Writes to Notion? |
 |---|---|---|
@@ -274,7 +161,7 @@ What to expect:
 - **It never edits your files, commits, pushes or moves tags.** If something needs
   changing, it tells you which file to edit.
 - **It only publishes through the GitHub workflow.** It never runs a production
-  sync from your machine.
+  sync from your machine, and your `.env` holds only the staging token anyway.
 - **About `--preview`:** draft content stays on staging until those files change
   again or a full reconcile runs. That's fine for a private copy.
 - **Every run ends with a summary:** the result, the target and commit, the changes,
@@ -306,7 +193,7 @@ portfolio-sync sync --target staging --skip-writeups # rows only, no write-up bo
 
 If `portfolio-sync` isn't on your PATH, run `PYTHONPATH=sync python -m portfolio_sync …`.
 
-Leave `--target production`, `--update-tag` and `--push-tag` to the workflow.
+Leave `sync --target production`, `--update-tag` and `--push-tag` to the workflow.
 
 Exit codes:
 
@@ -350,13 +237,16 @@ The sync never touches:
 | Message | Fix |
 |---|---|
 | `'X' is not an allowed language (…)` | Add the option in Notion (both copies) and in `allowed:` in `config/notion.yaml`, or fix the typo |
-| `target 'staging' has no home_page` | Fill in `targets.staging` (setup step 4) or the `NOTION_STAGING_*` variables |
-| `NOTION_TOKEN is not set` | Add it to `.env` locally, or as a repo secret in CI |
-| `property 'Key' is missing in Notion` | Add a Text property `Key` to that database, in that copy (setup step 3) |
+| `target 'staging' has no home_page` | Fill in `targets.staging` or the `NOTION_STAGING_*` variables ([setup step 5](docs/SETUP.md)) |
+| `NOTION_TOKEN is not set` | Locally: put the **staging** token in `.env`. In CI: add `NOTION_TOKEN` as a secret of the `notion-staging` or `production` environment ([setup step 8](docs/SETUP.md)) |
+| Run summary says **Staging skipped** | The staging token or IDs are missing in CI. The summary lists which ones |
+| `property 'Key' is missing in Notion` | Add a Text property `Key` to that database, in that copy ([setup step 3](docs/SETUP.md)) |
 | `uncommitted changes under content/ or config/` | Commit them, or use `--allow-dirty` / `/sync-notion staging --preview` |
-| `Write-up agent not installed` | Rows were synced, but bodies weren't. Run `pip install -e ".[agent]"`, set `ANTHROPIC_API_KEY`, and make sure `sync/portfolio_sync/writeup_agent.py` exists |
+| A warning that write-up bodies were skipped | Rows, titles and icons were synced, but the write-up page bodies weren't |
 | `no editable block before the databases to anchor the about section` | Add an "About me" heading at the very top of that Notion page by hand, then rerun |
-| A Notion API error like `object_not_found` | The integration isn't connected to that page or its copy (setup step 2.4) |
+| A Notion API error like `object_not_found` | That target's integration isn't connected to the page, or you're using the wrong token (the staging token can't see the live page) |
 | Agent can't read Notion | In Claude Code run `/mcp` and authenticate `notion` |
+| Agent doesn't know `/sync-notion` | Run `scripts/install-claude.sh` and restart Claude Code |
 | Agent can't trigger production | Run `gh auth login`, or use **Actions → Run workflow** on GitHub |
-| "Promote to production" was skipped | `notion/production` already includes that commit. There was nothing new to publish |
+| "Promote to production" was skipped | Read the **Production** section at the end of the stage summary. Either `PRODUCTION_ENABLED` isn't `true` (a repository variable), or staging was skipped |
+| Promote ran but changed nothing | `notion/production` already includes that commit. There was nothing new to publish |

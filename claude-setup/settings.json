@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "enabledMcpjsonServers": ["notion"],
+  "env": {
+    "NOTION_SYNC_TARGET": "staging"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(portfolio-sync validate)",
+      "Bash(portfolio-sync status)",
+      "Bash(portfolio-sync status:*)",
+      "Bash(portfolio-sync plan:*)",
+      "Bash(portfolio-sync --help)",
+      "Bash(git status:*)",
+      "Bash(git log:*)",
+      "Bash(git diff:*)",
+      "Bash(git show:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git fetch --tags origin)",
+      "Bash(gh run list:*)",
+      "Bash(gh run view:*)",
+      "Bash(gh auth status)",
+      "Bash(sleep:*)",
+      "Read(content/**)",
+      "Read(config/**)",
+      "Read(templates/**)",
+      "Read(schema/**)",
+      "mcp__notion__notion-search",
+      "mcp__notion__notion-fetch"
+    ],
+    "ask": [
+      "Bash(portfolio-sync sync --target staging:*)",
+      "Bash(gh workflow run:*)"
+    ],
+    "deny": [
+      "Bash(portfolio-sync sync)",
+      "Bash(portfolio-sync sync --target production:*)",
+      "Bash(portfolio-sync --repo:*)",
+      "Bash(PYTHONPATH=sync python -m portfolio_sync sync --target production:*)",
+      "Bash(NOTION_SYNC_TARGET=:*)",
+      "Bash(git push:*)",
+      "Bash(git tag:*)",
+      "Bash(git commit:*)",
+      "Bash(git reset:*)",
+      "Bash(git stash:*)",
+      "Bash(git fetch --force:*)",
+      "Bash(gh api:*)",
+      "Bash(gh variable:*)",
+      "Bash(gh secret:*)",
+      "Bash(gh environment:*)",
+      "Bash(gh run rerun:*)",
+      "Bash(gh run cancel:*)",
+      "Bash(gh workflow enable:*)",
+      "Bash(gh workflow disable:*)",
+      "Bash(gh pr merge:*)",
+      "Bash(cat .env:*)",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Edit(content/**)",
+      "Edit(config/**)",
+      "mcp__notion__notion-create-pages",
+      "mcp__notion__notion-update-page",
+      "mcp__notion__notion-move-pages",
+      "mcp__notion__notion-duplicate-page",
+      "mcp__notion__notion-create-database",
+      "mcp__notion__notion-update-database",
+      "mcp__notion__notion-update-data-source",
+      "mcp__notion__notion-create-comment"
+    ]
+  }
+}
