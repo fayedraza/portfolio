@@ -82,16 +82,22 @@ BAML is a small language for writing AI prompts as if they were functions, with 
 
 Dagger lets you write a build pipeline in Python and run it in containers. I used it for the fraud simulation, so the pipeline runs the same way on my computer and on GitHub Actions.
 
-The simulation has four steps:
+## The Dagger pipeline
 
-1. **Create accounts** for made-up users.
-2. **Create logins** for them, including suspicious ones in the middle of the night.
-3. **Score each login** and total the results for each account.
-4. **Write a report.** An AI agent reviews the results and points out the accounts and patterns that stand out.
+The pipeline creates test logins, scores them and reports on what looks suspicious. It runs when a change to the authentication API or the fraud server reaches the main branch, or when I start it by hand.
 
-GitHub Actions then opens a pull request with the report, so I can review it before it's saved.
+![The fraud simulation, from a code change to a report](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-dagger.png)
 
-The report is laid out to compare Gemini and Llama on the same logins. For now, those model scores are stand-ins made from rules and random numbers. Running it with the real models is on my to-do list.
+| Step | What happens |
+|---|---|
+| **1. Create accounts** | Makes 20 made-up users: 10 on the developer plan and 10 on the pro plan |
+| **2. Create logins** | Makes 20 logins and gives about a third of them a suspicious time, between midnight and 5 a.m. |
+| **3. Score each login** | Adds points for a suspicious time, then works out an average score and the number of alerts for each account |
+| **4. Write a report** | Dagger's built-in AI agent, running on Gemini, reads the results, points out the accounts and patterns that stand out, and suggests what to do |
+
+GitHub Actions then opens a pull request with two files, the scores and the written report, so I can review them before they're saved. The API keys are passed in as secrets, so they don't appear in the code or the logs.
+
+Step 3 is laid out to compare Gemini and Llama on the same logins. For now, those model scores are stand-ins made from rules and random numbers. Running it with the real models is on my to-do list.
 
 ## Tech stack
 
