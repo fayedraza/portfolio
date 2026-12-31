@@ -15,7 +15,7 @@ topics: [AI agents]          # allowed Topic options, at least one
 github: https://github.com/your-username/my-project
 front_image: https://raw.githubusercontent.com/your-username/my-project/main/docs/cover.png
 writeup_title: "My Project: A Short Subtitle"   # optional; defaults to `name`
-manage_subpages: false       # optional; false leaves sub-pages inside the write-up hand-edited
+manage_subpages: false       # optional; true syncs pages in content/projects/<key>/ into the write-up
 ---
 ## What is it?
 

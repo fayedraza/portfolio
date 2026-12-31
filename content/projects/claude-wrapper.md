@@ -12,7 +12,7 @@ topics: [AI agents, Web]
 github: https://github.com/fayedraza/claude-wrapper
 front_image: https://raw.githubusercontent.com/fayedraza/claude-wrapper/main/docs/images/readme/canvas.png
 writeup_title: "Claude Wrapper: A Control Tower for AI Agents"
-manage_subpages: false
+manage_subpages: true
 ---
 <!-- notion:keep 447d0721050a81f3bfd9fe20f5f583ba uploaded image -->
 
@@ -97,6 +97,6 @@ The **summary** compares the run with its estimate, and the **replay** shows the
 
 Results from real projects, expected vs. actual cost, how it's built, what broke and what I learned:
 
-<!-- child page 'Claude Wrapper in Detail: Results and Lessons' stays in Notion (hand-edited) -->
+<!-- The page 'Claude Wrapper in Detail: Results and Lessons' sits here. Its text is in claude-wrapper/details.md -->
 
 **Code:** [github.com/fayedraza/claude-wrapper](https://github.com/fayedraza/claude-wrapper)

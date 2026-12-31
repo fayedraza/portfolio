@@ -14,6 +14,7 @@ from .content import (
     is_project_path,
     parse_career,
     parse_project,
+    subpage_project,
 )
 from .report import Change
 
@@ -81,6 +82,13 @@ def diff_changeset(
                 if project and project.key not in seen_projects:
                     seen_projects.add(project.key)
                     cs.projects.append(project)
+        elif subpage_project(path):
+            project = content.projects.get(subpage_project(path))
+            if status == "D":
+                cs.notes.append(f"{path} was deleted: the page is left as it is in Notion.")
+            elif project and project.key not in seen_projects:
+                seen_projects.add(project.key)
+                cs.projects.append(project)
         elif path == CAREER_PATH:
             old_entries: dict[str, CareerEntry] = {}
             old_text = read_old(path)

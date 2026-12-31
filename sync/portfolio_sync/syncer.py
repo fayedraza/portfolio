@@ -10,7 +10,7 @@ icons are still synced and the run warns that bodies were skipped.
 from __future__ import annotations
 
 import importlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable
 
@@ -337,6 +337,25 @@ class Syncer:
         )
         if summary:
             details.append(f"write-up: {summary}")
+        if not p.subpages:
+            return
+        pages = {
+            (b.get("child_page") or {}).get("title", "").strip(): b["id"]
+            for b in self.notion.children(page_id) if b.get("type") == "child_page"
+        }
+        for sub in p.subpages:
+            sub_id = pages.get(sub.title)
+            if sub_id is None:
+                details.append(f"new sub-page '{_short(sub.title)}'")
+                if self.dry_run:
+                    continue
+                sub_id = self.notion.create_child_page(page_id, plain_rich_text(sub.title))["id"]
+            summary = self.writeup_hook(
+                settings=self.settings, target=self.target, project=replace(p, body=sub.body),
+                page_id=sub_id, dry_run=self.dry_run,
+            )
+            if summary:
+                details.append(f"sub-page '{_short(sub.title)}': {summary}")
 
     def _upsert_project(self, p: Project) -> None:
         entity = f"project:{p.key}"
