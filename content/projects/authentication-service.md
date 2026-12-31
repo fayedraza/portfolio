@@ -10,9 +10,9 @@ dates:
 language: Python
 topics: [AI agents, Security]
 github: https://github.com/fayedraza/authentication-service
-front_image: https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-cover.png
+front_image: https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-cover.jpg
 ---
-![Every login is checked, and the suspicious one stands out](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-cover.png)
+![Photo from [Unsplash](https://unsplash.com/photos/facebook-login-screen-with-username-and-password-fields-2_rlRMukZO4)](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-cover.jpg)
 
 ## What is it?
 

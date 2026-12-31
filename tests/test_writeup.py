@@ -115,3 +115,11 @@ def test_dry_run_writes_nothing(notion_stub, settings):
     summary = run(settings, BODY.replace("Very.", "Very much."), dry_run=True)
     assert notion_stub.writes() == []
     assert "1 updated" in summary
+
+
+def test_an_image_caption_can_contain_a_link():
+    (image,), _ = parse_markdown("![Photo from [Unsplash](https://unsplash.com/p)](https://x.test/a.jpg)")
+    assert image.payload["image"]["external"]["url"] == "https://x.test/a.jpg"
+    plain, link = image.payload["image"]["caption"]
+    assert plain["text"]["content"] == "Photo from "
+    assert (link["text"]["content"], link["text"]["link"]["url"]) == ("Unsplash", "https://unsplash.com/p")

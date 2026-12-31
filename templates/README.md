@@ -57,7 +57,8 @@ re-running it never duplicates content.
 Images and blocks the repo can't express:
 - **New image:** commit it to the repo and reference it by its raw GitHub URL,
   on its own line:
-  `![caption](https://raw.githubusercontent.com/<user>/<repo>/main/<path>.png)`
+  `![caption](https://raw.githubusercontent.com/<user>/<repo>/main/<path>.png)`.
+  The caption can include a link, for example to credit a photo
 - **Protected automatically:** images uploaded to Notion, sub-pages, inline
   databases, callouts, toggles, columns and anything else the converter can't
   produce are never deleted or rewritten. They stay where they are in Notion.
