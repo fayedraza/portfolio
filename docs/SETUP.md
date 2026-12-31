@@ -66,7 +66,7 @@ Do this **before** duplicating the page in step 5, so that the staging copy gets
 
 The sync uses `Key` to match rows to files. Today no row has a `Key`, so on each target's first sync the rows are matched another way, and their `Key` is then filled in. The exact fallback rule is in `sync/portfolio_sync/mapping.py`. If the plan in step 7 shows a **create** line for an entry that already exists in Notion, the fallback didn't match it. Compare that entry's fields (name, organization, period, GitHub URL) with Notion before you sync.
 
-**Keep the blank "New page" row in the gallery.** The "Projects" page lives inside it, so that Projects shows only once on the home page, as the link next to GitHub. Deleting the row also deletes Projects and its write-ups. The gallery view hides the row with the filter **Name is not empty**. Both copies are set up this way, and the sync doesn't manage the row or the filter.
+**Keep the blank "New page" row in the gallery.** The "Projects" page lives inside it, so that Projects shows only once on the home page, as the link next to GitHub. Deleting the row also deletes Projects. The gallery view hides the row with the filter **Name is not empty**. Both copies are set up this way, and the sync doesn't manage the row or the filter.
 
 ---
 
@@ -92,8 +92,7 @@ diff -ru exports/content content
 Expected differences, which you can ignore:
 - the career keys;
 - the Capital One Software Engineer `dates.end`;
-- topic order;
-- `writeup_title` lines that equal `name`.
+- topic order.
 
 Act on anything else:
 - **Text that differs.** Someone edited Notion after the snapshot. Copy that text into the matching file by hand.
@@ -191,7 +190,7 @@ All of these are under the repo's **Settings**.
    - Optional: **Deployment branches → Selected branches → `main`**.
 3. **Environments → New environment → `production`:**
    - Secret `NOTION_TOKEN` = the **production** token.
-   - **Required reviewers:** add yourself on both `notion-staging` and `production`, and leave **Prevent self-review** off. Runs then wait for your approval before each one. GitHub offers this on public repos and some paid plans.
+   - **Required reviewers:** add yourself, and leave **Prevent self-review** off. Publishing then waits for your approval. Staging needs none. GitHub offers this on public repos and some paid plans.
      > Done on 2026-12-31.
    - **Deployment branches → Selected branches → `main`**.
 4. **Secrets and variables → Actions → Repository secrets:** make sure there is **no** repository-level `NOTION_TOKEN`. Each job must get its token only from its own environment.

@@ -39,12 +39,6 @@ def test_unquoted_dates_are_normalised():
     assert parse_project(text, PROJECT_PATH).start == "2026-01-01"
 
 
-def test_writeup_title_defaults_to_name():
-    # templates/project.md documents writeup_title as optional, defaulting to name.
-    p = make_project(writeup_title=None)
-    assert p.writeup_title == "Movie Idea Generator"
-
-
 @pytest.mark.parametrize(
     "text, message",
     [

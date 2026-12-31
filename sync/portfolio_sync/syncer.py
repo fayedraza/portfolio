@@ -23,7 +23,6 @@ from .mapping import (
     NAME,
     ORGANIZATION,
     PERIOD,
-    ROW_BODY_PREFIX,
     about_blocks,
     block_payload,
     career_plain,
@@ -34,14 +33,14 @@ from .mapping import (
     page_plain,
     project_plain,
     project_properties,
-    row_body_blocks,
 )
 from .notion_api import Notion
 from .report import Report
-from .richtext import mentioned_page_id, plain_rich_text, signature, to_plain
+from .richtext import mentioned_page_id, page_mention, plain_rich_text, signature, to_plain
 
 ABOUT_STOP_TYPES = {"child_database", "child_page"}
 MASS_ARCHIVE_LIMIT = 3
+LINKED_WRITEUP_PREFIX = "Full write-up:"
 RESUME_LABEL = "Resume"  # shown on the page instead of the file name
 
 
@@ -102,7 +101,7 @@ class Syncer:
         self.report: Report | None = None
         self._gallery: RowIndex | None = None
         self._career: RowIndex | None = None
-        self._writeup_pages: dict[str, str] | None = None
+        self._project_links: dict[str, str] | None = None
 
     # ------------------------------------------------------------------ run
     def run(self, cs: ChangeSet, report: Report) -> None:
@@ -202,14 +201,25 @@ class Syncer:
             self._career = self._load_rows(self.target.career_data_source, "career")
         return self._career
 
-    def _child_pages(self) -> dict[str, str]:
-        if self._writeup_pages is None:
-            self._writeup_pages = {}
+    def _listed_projects(self) -> dict[str, str]:
+        """Project rows linked from the Projects page, as {row id: block id}."""
+        if self._project_links is None:
+            self._project_links = {}
             for block in self.notion.children(self.target.projects_page):
-                if block.get("type") == "child_page":
-                    title = (block.get("child_page") or {}).get("title", "")
-                    self._writeup_pages.setdefault(title.strip(), block["id"])
-        return self._writeup_pages
+                for run in (block.get(block.get("type")) or {}).get("rich_text") or []:
+                    page_id = mentioned_page_id(run)
+                    if page_id:
+                        self._project_links.setdefault(_norm(page_id), block["id"])
+        return self._project_links
+
+    def _list_project(self, row_id: str, details: list[str]) -> None:
+        if _norm(row_id) in self._listed_projects():
+            return
+        details.append("add a link on the Projects page")
+        if not self.dry_run:
+            link = block_payload("bulleted_list_item", [page_mention(row_id)])
+            created = self.notion.append_children(self.target.projects_page, [link])
+            self._project_links[_norm(row_id)] = created[0]["id"] if created else ""
 
     # --------------------------------------------------------------- about
     def _sync_about(self) -> None:
@@ -293,41 +303,19 @@ class Syncer:
         return path, files
 
     # ------------------------------------------------------------ projects
-    def _row_writeup(self, row_id: str) -> tuple[str | None, bool]:
-        """Return (write-up page id from the row body, whether the body is exactly the standard line)."""
+    def _linked_writeup(self, row_id: str) -> str | None:
+        """The separate write-up page of a card that only says 'Full write-up: <mention>'.
+
+        That was the layout before cards held their own write-up. Such a card keeps
+        working, but the write-up is synced to the page it links to.
+        """
         blocks = self.notion.children(row_id)
-        found = None
-        for block in blocks:
-            for run in (block.get(block.get("type"), {}) or {}).get("rich_text", []):
-                found = found or mentioned_page_id(run)
-        standard = (
-            len(blocks) == 1
-            and blocks[0].get("type") == "paragraph"
-            and to_plain(blocks[0]["paragraph"].get("rich_text")).startswith(ROW_BODY_PREFIX.strip())
-            and found is not None
-        )
-        return found, standard
-
-    def _create_writeup(self, p: Project) -> str:
-        page = self.notion.create_child_page(
-            self.target.projects_page, plain_rich_text(p.writeup_title), icon=emoji_icon(p.icon)
-        )
-        self._child_pages()[p.writeup_title] = page["id"]
-        return page["id"]
-
-    def _sync_writeup_meta(self, p: Project, page_id: str, details: list[str]) -> None:
-        page = self.notion.retrieve_page(page_id)
-        title_prop = (page.get("properties") or {}).get("title") or {}
-        title = to_plain(title_prop.get("title"))
-        changes: dict[str, Any] = {}
-        if title != p.writeup_title:
-            details.append(f"write-up title: {_short(title)} → {_short(p.writeup_title)}")
-            changes["properties"] = {"title": {"title": plain_rich_text(p.writeup_title)}}
-        if p.icon and not _same_icon(page_emoji(page), p.icon):
-            details.append(f"write-up icon: {page_emoji(page) or '(none)'} → {p.icon}")
-            changes["icon"] = emoji_icon(p.icon)
-        if changes and not self.dry_run:
-            self.notion.update_page(page_id, **changes)
+        if len(blocks) != 1 or blocks[0].get("type") != "paragraph":
+            return None
+        runs = blocks[0]["paragraph"].get("rich_text") or []
+        if not to_plain(runs).startswith(LINKED_WRITEUP_PREFIX):
+            return None
+        return next((page_id for page_id in map(mentioned_page_id, runs) if page_id), None)
 
     def _sync_writeup_body(self, p: Project, page_id: str, details: list[str]) -> None:
         if not self.writeup_hook:
@@ -366,20 +354,14 @@ class Syncer:
             row = index.take(lambda plain: _norm_url(plain.get(GITHUB)) == _norm_url(p.github))
             matched = row is not None
         if row is None:
-            writeup_id = self._child_pages().get(p.writeup_title)
-            details = [f"new gallery row '{p.name}'",
-                       f"write-up page '{p.writeup_title}' {'found' if writeup_id else 'will be created'}"]
-            if self.dry_run:
-                self.report.add(entity, "create", details)
-                return
-            writeup_id = writeup_id or self._create_writeup(p)
-            row = self.notion.create_row(
-                self.target.gallery_data_source, project_properties(p),
-                icon=emoji_icon(p.icon), children=row_body_blocks(writeup_id),
-            )
-            index.by_key[p.key] = row
-            self._sync_writeup_meta(p, writeup_id, details)
-            self._sync_writeup_body(p, writeup_id, details)
+            details = [f"new gallery row '{p.name}'"]
+            if not self.dry_run:
+                row = self.notion.create_row(
+                    self.target.gallery_data_source, project_properties(p), icon=emoji_icon(p.icon)
+                )
+                index.by_key[p.key] = row
+                self._sync_writeup_body(p, row["id"], details)
+                self._list_project(row["id"], details)
             self.report.add(entity, "create", details)
             return
 
@@ -389,42 +371,31 @@ class Syncer:
         icon_changed = bool(p.icon) and not _same_icon(page_emoji(row), p.icon)
         if icon_changed:
             details.append(f"icon: {page_emoji(row) or '(none)'} → {p.icon}")
-        props_changed = bool(details)
-        writeup_id, body_ok = self._row_writeup(row["id"])
-        if writeup_id is None:
-            writeup_id = self._child_pages().get(p.writeup_title)
-            body_ok = False
-        if writeup_id is None:
-            details.append("write-up page missing; will be created")
-        if not body_ok:
-            details.append("row body will be set to 'Full write-up: <mention>'")
-
-        if not self.dry_run:
-            if props_changed:
-                self.notion.update_page(row["id"], properties=project_properties(p),
-                                        icon=emoji_icon(p.icon) if icon_changed else None)
-                index.by_key[p.key] = row
-            writeup_id = writeup_id or self._create_writeup(p)
-            if not body_ok:
-                for block in self.notion.children(row["id"]):
-                    self.notion.delete_block(block["id"])
-                self.notion.append_children(row["id"], row_body_blocks(writeup_id))
-        if writeup_id:
-            self._sync_writeup_meta(p, writeup_id, details)
-            self._sync_writeup_body(p, writeup_id, details)
+        if details and not self.dry_run:
+            self.notion.update_page(row["id"], properties=project_properties(p),
+                                    icon=emoji_icon(p.icon) if icon_changed else None)
+            index.by_key[p.key] = row
+        linked = self._linked_writeup(row["id"])
+        self._sync_writeup_body(p, linked or row["id"], details)
+        if not linked:
+            self._list_project(row["id"], details)
         self.report.add(entity, "update" if details else "unchanged", details)
 
-    def _archive_row(self, entity: str, row: dict, *, with_writeup: bool) -> None:
+    def _archive_row(self, entity: str, row: dict, *, project: bool) -> None:
         details = [f"archive row '{page_plain(row).get(NAME)}'"]
-        writeup_id = None
-        if with_writeup:
-            writeup_id, _ = self._row_writeup(row["id"])
-            if writeup_id:
-                details.append("archive its write-up page (and any sub-pages under it)")
+        linked = link_block = None
+        if project:
+            details[0] += " with its write-up (and any pages inside it)"
+            linked = self._linked_writeup(row["id"])
+            link_block = self._listed_projects().get(_norm(row["id"]))
+            if link_block:
+                details.append("remove its link from the Projects page")
         if not self.dry_run:
             self.notion.archive_page(row["id"])
-            if writeup_id:
-                self.notion.archive_page(writeup_id)
+            if linked:
+                self.notion.archive_page(linked)
+            if link_block:
+                self.notion.delete_block(link_block)
         self.report.add(entity, "archive", details)
 
     def _archive_project_key(self, key: str) -> None:
@@ -432,7 +403,7 @@ class Syncer:
         if row is None:
             self.report.warnings.append(f"project:{key}: removed from the repo but no row has that Key; nothing to archive.")
             return
-        self._archive_row(f"project:{key}", row, with_writeup=True)
+        self._archive_row(f"project:{key}", row, project=True)
         self._gallery_rows().by_key.pop(key, None)
 
     def _archive_orphan_projects(self) -> None:
@@ -472,7 +443,7 @@ class Syncer:
         if row is None:
             self.report.warnings.append(f"career:{key}: removed from the repo but no row has that Key; nothing to archive.")
             return
-        self._archive_row(f"career:{key}", row, with_writeup=False)
+        self._archive_row(f"career:{key}", row, project=False)
         self._career_rows().by_key.pop(key, None)
 
     def _archive_orphan_career(self) -> None:

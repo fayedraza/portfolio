@@ -12,7 +12,6 @@ from .richtext import inline_rich_text, page_mention, plain_rich_text, text_runs
 NAME, SUMMARY, STATUS, DATES = "Name", "Summary", "Status", "Dates"
 LANGUAGE, TOPIC, GITHUB, FRONT_IMAGE, KEY = "Language", "Topic", "GitHub", "Front image", "Key"
 ORGANIZATION, TYPE, PERIOD, CURRENT, HIGHLIGHTS = "Organization", "Type", "Period", "Current", "Highlights"
-ROW_BODY_PREFIX = "Full write-up: "
 
 
 def emoji_icon(icon: str | None) -> dict | None:
@@ -143,11 +142,6 @@ def field_diff(current: dict[str, Any], desired: dict[str, Any]) -> list[str]:
         if (have or None) != (want or None):
             details.append(f"{name}: {_fmt(have)} → {_fmt(want)}")
     return details
-
-
-def row_body_blocks(writeup_page_id: str) -> list[dict]:
-    rich = text_runs(ROW_BODY_PREFIX) + [page_mention(writeup_page_id)]
-    return [block_payload("paragraph", rich)]
 
 
 def block_payload(block_type: str, rich: list[dict]) -> dict:

@@ -42,7 +42,7 @@ the Claude Code agent, and turning on production.
 | Path | What it is |
 |---|---|
 | `content/about.md` | About me: the heading, paragraphs and links line at the top of the home page |
-| `content/projects/<key>.md` | One file per project. The frontmatter is the gallery row; the body is the write-up page |
+| `content/projects/<key>.md` | One file per project. The frontmatter is the gallery row; the body is the write-up, shown when you open the card |
 | `content/career.yaml` | Career Timeline rows |
 | `templates/` | Copyable templates and authoring rules ([templates/README.md](templates/README.md)). Never synced |
 | `schema/content.schema.json` | Structural description of the content files |
@@ -66,9 +66,9 @@ Start from the templates. The full rules are in [templates/README.md](templates/
 | Change the About me text or links | Edit `content/about.md`. The body paragraphs, separated by blank lines, become Notion paragraphs |
 | Update the resume | Replace the PDF in `content/resume/`, keeping its name. It's uploaded to Notion, and anyone who can open the page can download it. It includes my phone number on purpose |
 | Add a project | Copy `templates/project.md` to `content/projects/<key>.md`, where `<key>` matches the `key:` field |
-| Edit a project | Edit its frontmatter (gallery card) or its body (write-up page) |
+| Edit a project | Edit its frontmatter (gallery card) or its body (the write-up inside the card) |
 | Edit the Claude Wrapper details page | Edit `content/projects/claude-wrapper/details.md` |
-| Remove a project | Delete its file. After approval, the gallery row and its write-up page are archived |
+| Remove a project | Delete its file. After approval, the card, its write-up and any pages inside it are archived |
 | Add or edit a career entry | Edit `content/career.yaml` (examples in `templates/career.yaml`) |
 | Remove a career entry | Delete the entry. Its row is archived |
 | Add a new language, topic, status or type | Add the option in Notion, **in both copies**, then to `allowed:` in `config/notion.yaml` |
@@ -115,8 +115,7 @@ It checks the following:
 1. Edit on a branch, run `portfolio-sync validate`, commit and open a PR.
 2. Merge to `main`. GitHub allows it only once **Validate content** passes. The workflow then runs:
    - **validate**: the unit tests and the same content checks. No secrets needed.
-   - **stage**: waits for my approval (**Review deployments** in the run), then runs in
-     the `notion-staging` environment, with the staging token. It syncs
+   - **stage**: in the `notion-staging` environment, with the staging token. It syncs
      what changed since tag `notion/staging` to the private copy, then moves the tag.
      If the sync code (`sync/` or `pyproject.toml`) changed, it does a full reconcile.
      The job summary shows a table of every entity and what changed.
@@ -127,7 +126,8 @@ It checks the following:
    choose **Run workflow** on `main`, tick **publish** and run it. It syncs staging
    again, then updates the live page and moves `notion/production`.
    - It also needs the repository variable `PRODUCTION_ENABLED` to be `true`.
-   - It waits for approval twice: first for staging, then for `production`.
+   - It updates staging, then waits for my approval (**Review deployments** in the run)
+     before it changes the live page.
 
 **A merge never changes the live page.** Each publish includes everything on `main`
 that isn't live yet.
@@ -227,7 +227,7 @@ Exit codes:
 The sync never touches:
 
 - the inline databases' layout or views;
-- the "Projects" sub-page itself;
+- the "Projects" sub-page, except to add or remove its links to project cards;
 - the formula columns;
 - the blank gallery row, which holds the "Projects" page. Don't delete it;
 - pages inside a write-up that have no file in the repo;

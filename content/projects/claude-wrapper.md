@@ -11,7 +11,6 @@ language: Python
 topics: [AI agents, Web]
 github: https://github.com/fayedraza/claude-wrapper
 front_image: https://raw.githubusercontent.com/fayedraza/claude-wrapper/main/docs/images/readme/canvas.png
-writeup_title: "Claude Wrapper: A Control Tower for AI Agents"
 manage_subpages: true
 ---
 <!-- notion:keep 447d0721050a81f3bfd9fe20f5f583ba uploaded image -->
