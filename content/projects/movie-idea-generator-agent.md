@@ -10,9 +10,9 @@ dates:
 language: Python
 topics: [AI agents]
 github: https://github.com/fayedraza/Movie-Idea-Generator-Agent
-front_image: https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-cover.png
+front_image: https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-cover.jpg
 ---
-![From a prompt to a movie idea](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-cover.png)
+![Photo from [Unsplash](https://unsplash.com/photos/a-black-and-white-movie-clapper-on-a-white-background-33LxhLSWQx0)](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-cover.jpg)
 
 ## What is it?
 
