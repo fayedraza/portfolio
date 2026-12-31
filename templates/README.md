@@ -10,7 +10,7 @@ This folder holds templates to copy from. **The validator never reads
 | Template | Copy to | Becomes in Notion |
 |---|---|---|
 | `about.md` | `content/about.md` (one file) | The "About me" heading, paragraphs and links line on the home page |
-| `project.md` | `content/projects/<key>.md` (one per project) | Frontmatter: a "My projects" gallery row. Body: the write-up page under "Projects" |
+| `project.md` | `content/projects/<key>.md` (one per project) | Frontmatter: a "My projects" gallery row. Body: the write-up, shown when you open the card |
 | `career.yaml` | entries go in `content/career.yaml` | "Career Timeline" rows |
 
 ## Rules the validator enforces
@@ -33,7 +33,7 @@ described for editors in `schema/content.schema.json`; option values come from
 - **No unknown fields.** A misspelled field such as `sumary:` fails validation
   instead of being silently ignored.
 - **Optional fields.** Leaving out `front_image` or `icon` keeps whatever Notion
-  has. `writeup_title` defaults to `name`.
+  has.
 
 ## Write-up bodies
 
@@ -73,8 +73,7 @@ file, and every page when it is `false` (the default), are left for hand editing
 ## Deleting
 
 Deleting `content/projects/<key>.md`, or removing an entry from `career.yaml`,
-archives the matching Notion row. For a project, its write-up page is archived
-too, **including any hand-edited sub-pages inside it**. In production this
+archives the matching Notion row. For a project, that includes its write-up, **including any hand-edited sub-pages inside it**. In production this
 happens only after approval, and archived pages can be restored from Notion's
 trash for 30 days. A run that would archive more than 3 rows, or every row of a
 database, stops unless it is started with `--allow-mass-archive`.

@@ -27,7 +27,6 @@ PROJECT_FIELDS = {
     "topics": ["AI agents"],
     "github": "https://github.com/u/movie-idea-generator",
     "front_image": "https://raw.githubusercontent.com/u/movie-idea-generator/main/cover.png",
-    "writeup_title": "Movie Idea Generator: Notes",
 }
 
 DEFAULT_BODY = "## What is it?\n\nIt suggests movies.\n"

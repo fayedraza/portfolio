@@ -89,7 +89,7 @@ You never publish. Prepare it, then hand over.
 
 1. Read `config/notion.yaml` to get the target's `home_page` and `projects_page`.
    - If staging IDs are blank there, they live in env or GitHub variables. Say you can't resolve them and ask the user for the page URL.
-2. Fetch those pages and the "My projects" and "Career Timeline" data sources with the Notion MCP tools. Fetch write-up pages as needed.
+2. Fetch those pages and the "My projects" and "Career Timeline" data sources with the Notion MCP tools. Each project's write-up is the body of its gallery row. Fetch those rows as needed.
 3. Read `content/about.md`, `content/projects/*.md` and `content/career.yaml`.
 4. Report drift, grouped as follows:
    - **Hand edits that the next sync will overwrite**: a field or text that differs from the repo. Quote both versions briefly.

@@ -109,7 +109,6 @@
           "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?$"
         },
         "front_image": { "$ref": "#/$defs/httpsUrl" },
-        "writeup_title": { "$ref": "#/$defs/nonEmptyText" },
         "manage_subpages": { "type": "boolean", "default": false }
       }
     },

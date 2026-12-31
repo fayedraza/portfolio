@@ -21,7 +21,7 @@ LINK_FIELDS = frozenset({"label", "url", "notion_page"})
 DATE_FIELDS = frozenset({"start", "end"})
 PROJECT_FIELDS = frozenset({
     "key", "name", "icon", "summary", "status", "dates", "language", "topics",
-    "github", "front_image", "writeup_title", "manage_subpages",
+    "github", "front_image", "manage_subpages",
 })
 CAREER_FIELDS = frozenset({
     "key", "name", "organization", "type", "period", "dates", "current", "highlights",
@@ -69,7 +69,6 @@ class Project:
     language: str
     topics: tuple[str, ...]
     github: str
-    writeup_title: str
     icon: str | None
     front_image: str | None
     manage_subpages: bool
@@ -231,7 +230,6 @@ def parse_project(text: str, source: str) -> Project:
         language=_require(meta, "language", source),
         topics=tuple(topics),
         github=_require(meta, "github", source),
-        writeup_title=str(meta.get("writeup_title") or name).strip(),
         icon=str(meta["icon"]).strip() if meta.get("icon") else None,
         front_image=str(meta["front_image"]).strip() if meta.get("front_image") else None,
         manage_subpages=_bool(meta, "manage_subpages", source),

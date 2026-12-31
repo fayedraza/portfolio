@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from notion_stub import (
-    api_error, block, list_response, mention, page, response_properties, rich, titled_page,
+    api_error, block, list_response, mention, page, response_properties, rich,
 )
 from portfolio_sync.changes import ChangeSet, full_changeset
 from portfolio_sync.config import Settings, Target
@@ -29,14 +29,14 @@ def settings(tmp_path):
     )
 
 
-def run_sync(settings, content, cs, *, dry_run=False):
+def run_sync(settings, content, cs, *, dry_run=False, hook=None):
     report = Report("staging", TARGET.home_url, "0" * 40, None, None, False, dry_run)
     Syncer(Notion("secret", "2025-09-03", max_retries=0), settings, TARGET, content,
-           dry_run=dry_run).run(cs, report)
+           dry_run=dry_run, writeup_hook=hook).run(cs, report)
     return report
 
 
-def standard_row_body(writeup_id: str) -> dict:
+def linked_row_body(writeup_id: str) -> dict:
     return block("rb1", "paragraph", [rich("Full write-up: "), mention(writeup_id)])
 
 
@@ -54,47 +54,94 @@ def test_dry_run_create_writes_nothing(notion_stub, settings):
     assert report.errors == []
     (change,) = report.changes
     assert (change.entity, change.action) == (f"project:{p.key}", "create")
-    assert any("will be created" in d for d in change.details)
     assert notion_stub.writes() == []
 
 
-def test_create_project_creates_writeup_then_row(notion_stub, settings):
-    p = make_project()
-    notion_stub.on("POST", rf"data_sources/{GALLERY_DS}/query", list_response([]))
-    notion_stub.on("GET", rf"blocks/{PROJECTS}/children", list_response([]))
-    notion_stub.on(
-        "POST", r"pages",
-        lambda call: page(WRITEUP) if call.body["parent"]["type"] == "page_id" else page(ROW),
-    )
-    notion_stub.on("GET", rf"pages/{WRITEUP}", titled_page(WRITEUP, p.writeup_title, p.icon))
-
-    report = run_sync(settings, project_content(p), ChangeSet(projects=[p]))
-
-    assert report.errors == []
-    writeup_call, row_call = notion_stub.find("POST", r"pages")
-    assert writeup_call.body["parent"] == {"type": "page_id", "page_id": PROJECTS}
-    assert writeup_call.body["properties"]["title"]["title"][0]["text"]["content"] == p.writeup_title
-    assert row_call.body["parent"] == {"type": "data_source_id", "data_source_id": GALLERY_DS}
-    assert row_call.body["properties"]["Key"]["rich_text"][0]["text"]["content"] == p.key
-    row_body = row_call.body["children"][0]["paragraph"]["rich_text"]
-    assert row_body[0]["text"]["content"] == "Full write-up: "
-    assert row_body[1]["mention"]["page"]["id"] == WRITEUP
-    assert notion_stub.find("PATCH", r".*") == []  # write-up title and icon already match
+def body_calls(calls):
+    """A write-up hook that records which page each body goes to."""
+    return lambda *, project, page_id, **_: calls.append((page_id, project.body))
 
 
-def test_unchanged_row_is_left_alone(notion_stub, settings):
-    p = make_project()
+def linked(row_id: str, block_id: str = "link") -> dict:
+    return block(block_id, "bulleted_list_item", [mention(row_id)])
+
+
+def stub_row(notion_stub, p, *, body, listed=()):
     row = page(ROW, response_properties(project_properties(p)), icon=p.icon)
     notion_stub.on("POST", rf"data_sources/{GALLERY_DS}/query", list_response([row]))
-    notion_stub.on("GET", rf"blocks/{ROW}/children", list_response([standard_row_body(WRITEUP)]))
-    notion_stub.on("GET", rf"pages/{WRITEUP}", titled_page(WRITEUP, p.writeup_title, p.icon))
+    notion_stub.on("GET", rf"blocks/{ROW}/children", list_response(body))
+    notion_stub.on("GET", rf"blocks/{PROJECTS}/children", list_response(list(listed)))
 
-    report = run_sync(settings, project_content(p), ChangeSet(projects=[p]))
+
+WRITTEN = [block("h", "heading_2", [rich("What is it?")])]
+
+
+def test_a_new_project_is_one_card_with_its_writeup_inside(notion_stub, settings):
+    p, calls = make_project(), []
+    notion_stub.on("POST", rf"data_sources/{GALLERY_DS}/query", list_response([]))
+    notion_stub.on("GET", rf"blocks/{PROJECTS}/children", list_response([]))
+    notion_stub.on("POST", r"pages", page(ROW))
+    notion_stub.on("PATCH", rf"blocks/{PROJECTS}/children", list_response([{"id": "new"}]))
+
+    report = run_sync(settings, project_content(p), ChangeSet(projects=[p]), hook=body_calls(calls))
+
+    assert report.errors == []
+    (row_call,) = notion_stub.find("POST", r"pages")
+    assert row_call.body["parent"] == {"type": "data_source_id", "data_source_id": GALLERY_DS}
+    assert row_call.body["properties"]["Key"]["rich_text"][0]["text"]["content"] == p.key
+    assert calls == [(ROW, p.body)]
+    (link,) = notion_stub.find("PATCH", r"blocks/.*")
+    (item,) = link.body["children"]
+    assert item["bulleted_list_item"]["rich_text"][0]["mention"]["page"]["id"] == ROW
+
+
+def test_unchanged_card_is_left_alone(notion_stub, settings):
+    p, calls = make_project(), []
+    stub_row(notion_stub, p, body=WRITTEN, listed=[linked(ROW)])
+
+    report = run_sync(settings, project_content(p), ChangeSet(projects=[p]), hook=body_calls(calls))
 
     assert report.errors == []
     (change,) = report.changes
     assert (change.action, change.details) == ("unchanged", [])
+    assert calls == [(ROW, p.body)]
     assert notion_stub.writes() == []
+
+
+def test_a_card_that_only_links_to_its_writeup_keeps_working(notion_stub, settings):
+    p, calls = make_project(), []
+    stub_row(notion_stub, p, body=[linked_row_body(WRITEUP)])
+
+    report = run_sync(settings, project_content(p), ChangeSet(projects=[p]), hook=body_calls(calls))
+
+    assert report.errors == []
+    assert calls == [(WRITEUP, p.body)]
+    assert notion_stub.writes() == []
+
+
+def test_a_mention_inside_a_real_writeup_is_not_a_link_card(notion_stub, settings):
+    p, calls = make_project(), []
+    stub_row(notion_stub, p, body=[*WRITTEN, linked_row_body(WRITEUP)], listed=[linked(ROW)])
+    run_sync(settings, project_content(p), ChangeSet(projects=[p]), hook=body_calls(calls))
+    assert calls == [(ROW, p.body)]
+
+
+def test_dry_run_reports_a_missing_projects_link(notion_stub, settings):
+    p = make_project()
+    stub_row(notion_stub, p, body=WRITTEN)
+    report = run_sync(settings, project_content(p), ChangeSet(projects=[p]), dry_run=True)
+    assert report.changes[0].details == ["add a link on the Projects page"]
+    assert notion_stub.writes() == []
+
+
+def test_removing_a_project_archives_the_card_and_its_link(notion_stub, settings):
+    p = make_project()
+    stub_row(notion_stub, p, body=WRITTEN, listed=[linked(ROW)])
+    notion_stub.on("PATCH", rf"pages/{ROW}", page(ROW))
+    notion_stub.on("DELETE", r"blocks/link", {})
+    report = run_sync(settings, Content(), ChangeSet(removed_projects=[p]))
+    assert report.errors == []
+    assert [(c.method, c.path) for c in notion_stub.writes()] == [("PATCH", f"pages/{ROW}"), ("DELETE", "blocks/link")]
 
 
 def test_unkeyed_row_matched_by_github_url_gets_key(notion_stub, settings):
@@ -102,10 +149,9 @@ def test_unkeyed_row_matched_by_github_url_gets_key(notion_stub, settings):
     props = project_properties(p)
     props["Key"] = {"rich_text": []}
     props["GitHub"] = {"url": p.github + "/"}
-    row = page(ROW, response_properties(props), icon=p.icon)
-    notion_stub.on("POST", rf"data_sources/{GALLERY_DS}/query", list_response([row]))
-    notion_stub.on("GET", rf"blocks/{ROW}/children", list_response([standard_row_body(WRITEUP)]))
-    notion_stub.on("GET", rf"pages/{WRITEUP}", titled_page(WRITEUP, p.writeup_title, p.icon))
+    stub_row(notion_stub, p, body=WRITTEN, listed=[linked(ROW)])
+    notion_stub.on("POST", rf"data_sources/{GALLERY_DS}/query",
+                   list_response([page(ROW, response_properties(props), icon=p.icon)]))
     notion_stub.on("PATCH", rf"pages/{ROW}", page(ROW))
 
     report = run_sync(settings, project_content(p), ChangeSet(projects=[p]))
@@ -115,7 +161,6 @@ def test_unkeyed_row_matched_by_github_url_gets_key(notion_stub, settings):
     assert change.action == "update"
     assert "matched an existing row by GitHub URL" in change.details[0]
     (patch,) = notion_stub.find("PATCH", r"pages/.*")
-    assert patch.path == f"pages/{ROW}"
     assert patch.body["properties"]["Key"]["rich_text"][0]["text"]["content"] == p.key
     assert "icon" not in patch.body
     assert notion_stub.find("POST", r"pages") == []
