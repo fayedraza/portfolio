@@ -178,7 +178,7 @@ def about_blocks(
 
 
 RESEARCH_REVIEW_NOTE = (
-    "**Paper Review (Not Authored by Me)** — my personal notes and summary of a research paper by the authors below."
+    "**Paper Review** — my personal notes and summary of a research paper by the authors below."
 )
 
 

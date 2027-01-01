@@ -47,8 +47,7 @@ RESEARCH_PAGE_TITLE = "Paper Reviews"
 RESEARCH_PAGE_LEGACY_TITLES = ("Research Papers",)
 RESEARCH_PAGE_ICON = "📄"
 RESEARCH_PAGE_INTRO = (
-    "Notes and reviews of research papers by other authors that I've read and described in my own words "
-    "(not papers I authored)."
+    "Notes and reviews of research papers by other authors that I've read and described in my own words."
 )
 _PENDING_RESEARCH_PAGE = "new-research-page"
 
