@@ -79,6 +79,8 @@ It works on my own computer, and 103 tests of the API and fraud scoring pass. It
 
 **Code:** [github.com/fayedraza/authentication-service](https://github.com/fayedraza/authentication-service)
 
+**Last updated:** December 2026
+
 ## Read more
 
 How the fraud scoring works, why I used BAML and Dagger, and what the simulation pipeline does:

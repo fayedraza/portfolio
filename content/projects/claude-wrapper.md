@@ -106,3 +106,5 @@ Results from real projects, expected vs. actual cost, how it's built, what broke
 <!-- The page 'Claude Wrapper in Detail: Results and Lessons' sits here. Its text is in claude-wrapper/details.md -->
 
 **Code:** [github.com/fayedraza/ai-agent-wrapper](https://github.com/fayedraza/ai-agent-wrapper)
+
+**Last updated:** December 2026
