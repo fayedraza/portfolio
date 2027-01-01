@@ -13,7 +13,7 @@ github: https://github.com/fayedraza/ai-agent-wrapper
 front_image: https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-canvas.png
 manage_subpages: true
 ---
-<!-- notion:keep 447d0721050a81f3bfd9fe20f5f583ba uploaded image -->
+![Photo from [Unsplash](https://unsplash.com/photos/an-airport-with-several-planes-parked-on-the-tarmac-fchUEkQKl1U)](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-airport.jpg)
 
 ## What Is It?
 
