@@ -21,7 +21,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_REL = Path("scripts") / "install-claude.sh"
 MAPPED = {
     "agents/notion-sync.md": ".claude/agents/notion-sync.md",
+    "agents/grammar-style.md": ".claude/agents/grammar-style.md",
     "commands/sync-notion.md": ".claude/commands/sync-notion.md",
+    "commands/check-grammar.md": ".claude/commands/check-grammar.md",
     "settings.json": ".claude/settings.json",
     "mcp.json": ".mcp.json",
 }

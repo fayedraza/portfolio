@@ -499,7 +499,7 @@ def load_content(root: Path) -> tuple[Content, list[str]]:
     return content, errors
 
 
-def validate(content: Content, allowed: dict[str, list[str]]) -> list[str]:
+def validate(content: Content, allowed: dict[str, list[str]], *, check_style: bool = True) -> list[str]:
     errors: list[str] = []
     for kind in OPTION_KINDS:
         if kind not in allowed:
@@ -554,4 +554,8 @@ def validate(content: Content, allowed: dict[str, list[str]]) -> list[str]:
         check(c.type, "type", f"{CAREER_PATH} '{c.key}'")
         if c.end and c.end < c.start:
             errors.append(f"{CAREER_PATH} '{c.key}': dates.end is before dates.start")
+    if check_style:
+        from .style import validate_style
+
+        errors.extend(validate_style(content))
     return errors

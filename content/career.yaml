@@ -47,7 +47,7 @@
   dates:
     start: "2023-08-01"
   current: true
-  highlights: "Builds batch and real-time applications with Java, Python, Go, Apache Flink, Kafka and AWS. Used generative AI to automate writing rules files and unit tests."
+  highlights: "Builds batch and real-time applications with Java, Python, Go, Apache Flink, Kafka, and AWS. Used generative AI to automate writing rules files and unit tests."
 
 - key: aws-solutions-architect-associate-2023
   name: "AWS Certified Solutions Architect – Associate"
@@ -118,7 +118,7 @@
     start: "2021-01-01"
     end: "2023-05-31"
   current: false
-  highlights: "Led group discussions on topics such as linked lists, trees, hash tables, graphs and Big O."
+  highlights: "Led group discussions on topics such as linked lists, trees, hash tables, graphs, and Big O."
 
 - key: rutgers-learning-assistant-intro-cs
   name: "Learning Assistant, Intro to Computer Science"

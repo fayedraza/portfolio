@@ -28,7 +28,9 @@ fi
 # source (relative to claude-setup/) -> destination (relative to repo root)
 MAPPINGS=(
   "agents/notion-sync.md:.claude/agents/notion-sync.md"
+  "agents/grammar-style.md:.claude/agents/grammar-style.md"
   "commands/sync-notion.md:.claude/commands/sync-notion.md"
+  "commands/check-grammar.md:.claude/commands/check-grammar.md"
   "settings.json:.claude/settings.json"
   "mcp.json:.mcp.json"
 )

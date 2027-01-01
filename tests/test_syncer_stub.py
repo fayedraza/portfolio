@@ -73,7 +73,7 @@ def stub_row(notion_stub, p, *, body, listed=()):
     notion_stub.on("GET", rf"blocks/{PROJECTS}/children", list_response(list(listed)))
 
 
-WRITTEN = [block("h", "heading_2", [rich("What is it?")])]
+WRITTEN = [block("h", "heading_2", [rich("What Is It?")])]
 
 
 def test_a_new_project_is_one_card_with_its_writeup_inside(notion_stub, settings):
