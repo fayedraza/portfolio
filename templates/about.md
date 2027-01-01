@@ -7,12 +7,19 @@ heading: About me
 # Rendered as one paragraph, joined with " · ".
 # A link has either `url` (an external link) or `notion_page` (a mention of a page
 # in the same target, so staging mentions staging and production mentions
-# production). The only notion_page value supported now is `projects`.
+# production). Supported notion_page values: `projects`, `research`.
 links:
   - { label: GitHub, url: "https://github.com/your-username" }
   - { label: Projects, notion_page: projects }
----
-First paragraph: what you do now, where, and with which technologies.
+  - { label: Research Papers, notion_page: research }
 
-Second paragraph: what you're studying or working toward, and what you build
-outside of work.
+# Optional. A PDF in content/resume/, uploaded to Notion and shown under the links.
+# To update it, replace the file. Anyone who can see the page can download it, so
+# include only contact details you want visitors to see.
+# resume: content/resume/Your_Name_Resume.pdf
+---
+One or two paragraphs, separated by a blank line: what you do now, where, and
+with which technologies.
+
+- Lines that start with a dash become bullets.
+- For example, what you're studying and what you build outside of work.

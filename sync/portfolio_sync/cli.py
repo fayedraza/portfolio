@@ -36,7 +36,8 @@ def cmd_validate(args: argparse.Namespace) -> int:
         return 1
     print(
         f"OK: about={'yes' if content.about else 'missing'}, "
-        f"{len(content.projects)} project(s), {len(content.career)} career entr(y/ies)."
+        f"{len(content.projects)} project(s), {len(content.research)} research paper(s), "
+        f"{len(content.career)} career entr(y/ies)."
     )
     return 0
 

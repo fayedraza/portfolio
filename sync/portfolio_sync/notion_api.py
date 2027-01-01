@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from typing import Any, Iterator
 
+import httpx
 from notion_client import Client
 from notion_client.errors import HTTPResponseError
 
@@ -16,11 +18,12 @@ class Notion:
         self._client = Client(auth=token, notion_version=notion_version)
         self._max_retries = max_retries
 
-    def _call(self, method: str, path: str, *, query: dict | None = None, body: dict | None = None) -> Any:
+    def _call(self, method: str, path: str, *, query: dict | None = None, body: dict | None = None,
+              form_data: dict | None = None) -> Any:
         attempt = 0
         while True:
             try:
-                return self._client.request(path=path, method=method, query=query, body=body)
+                return self._client.request(path=path, method=method, query=query, body=body, form_data=form_data)
             except HTTPResponseError as exc:
                 status = getattr(exc, "status", None)
                 if status not in RETRY_STATUSES or attempt >= self._max_retries:
@@ -53,7 +56,21 @@ class Notion:
     def retrieve_page(self, page_id: str) -> dict:
         return self._call("GET", f"pages/{page_id}")
 
+    def download(self, url: str) -> bytes:
+        """Fetch a Notion-hosted file from its signed URL. Never send the token there."""
+        response = httpx.get(url, timeout=30, follow_redirects=True)
+        response.raise_for_status()
+        return response.content
+
     # Writes
+    def upload_pdf(self, path: Path) -> str:
+        """Upload a PDF and return its ID. It expires unless it is attached to a block within an hour."""
+        kind = "application/pdf"
+        upload = self._call("POST", "file_uploads", body={"filename": path.name, "content_type": kind})
+        self._call("POST", f"file_uploads/{upload['id']}/send",
+                   form_data={"file": (path.name, path.read_bytes(), kind)})
+        return upload["id"]
+
     def create_row(self, data_source_id: str, properties: dict, *, icon: dict | None = None,
                    children: list[dict] | None = None) -> dict:
         body: dict[str, Any] = {
