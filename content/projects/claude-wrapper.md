@@ -24,7 +24,7 @@ AI Agent Wrapper (formerly Claude Wrapper) is a web app that runs on your own co
 ## What does it do?
 
 - **Supports all models.** You are no longer locked into Claude — runs can use models across providers, letting you pick the model that fits the task and budget.
-- **Plans the work with structured methods.** It breaks a feature into agents and shows which ones depend on each other before any of them start. You can also turn on **BMad**-style planning to draft and approve a structured spec (stories, acceptance criteria and capabilities) first, making the planner far more useful for larger builds.
+- **Plans the work with structured methods.** It breaks a feature into agents and shows which ones depend on each other before any of them start. You can also turn on **BMad**-style planning to draft and approve a structured spec (stories, acceptance criteria and capabilities) first — bringing a familiar planning pattern and team-of-agents pattern into the app so it works like **BMad as an interface**.
 - **Shows every agent on one screen.** The **canvas** shows all the agents running at once and how they connect. The **list** shows one row per agent, with its status, tokens and time.
 - **Estimates tokens, cost and time.** You see the figures for each agent up front, then compare them with real usage.
 - **Connects to outside services.** Agents use MCP servers to reach other services. When there's no suitable one, the app can build a custom server from the service's API, using FastMCP. Nothing is used until you approve it.
@@ -57,7 +57,7 @@ The comparison also explains the main idea: you don't have to fly every plane yo
 
 ### 1. Plan
 
-Describe the task in plain language and pick your model. You can either decompose the task straight into agents or use a **BMad** spec-first flow to review stories and acceptance criteria before agents are planned, along with an estimate of tokens, time and cost.
+Describe the task in plain language and pick your model. You can either decompose the task straight into agents or use a **BMad** spec-first flow — giving you a familiar planning and team-of-agents workflow directly in the interface, where you review stories and acceptance criteria before agents are planned, along with an estimate of tokens, time and cost.
 
 ![A task and the agents proposed for it](https://raw.githubusercontent.com/fayedraza/ai-agent-wrapper/main/docs/images/readme/plan.png)
 

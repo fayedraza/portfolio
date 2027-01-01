@@ -67,7 +67,7 @@ Three decisions shaped it most:
 - **One control tower.** A single orchestrator decides when each agent starts. Agents never start or direct each other, so there is one place to look when something goes wrong.
 - **Progress is saved before the next agent starts.** An agent that depends on another waits until that one's result is stored. A run can be reopened, and an unfinished one resumed from the agents that finished.
 - **Agents propose, the app writes.** Agents never edit project files or run Git. They reply with complete files, and the app writes and pushes only what the person confirmed.
-- **Established planning methods.** Beyond basic task decomposition, the app supports structured framework methods like **BMad** — drafting an editable spec with stories, acceptance criteria and capabilities before planning the agents — which makes runs much more predictable and useful on real projects.
+- **Established planning methods.** Beyond basic task decomposition, the app supports structured framework methods like **BMad** — drafting an editable spec with stories, acceptance criteria and capabilities before planning the agents. Because BMad already provides a familiar planning pattern and team-of-agents pattern, the app acts more like **BMad as an interface**, making runs visual, predictable and far more useful on real projects.
 
 ## What broke
 
