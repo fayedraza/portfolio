@@ -60,13 +60,14 @@ Runs 8 and 9 built the pipeline that keeps this page up to date. The formula had
 
 ## How it's built
 
-<!-- The diagram of how the parts fit together sits here in Notion. -->
+![How the frontend, FastAPI backend, Agentic workflow, Regular chat, MCP tools, Redis and model providers fit together](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-architecture-diagram.png)
 
-Three decisions shaped it most:
+Five decisions shaped it most:
 
 - **One control tower.** A single orchestrator decides when each agent starts. Agents never start or direct each other, so there is one place to look when something goes wrong.
 - **Progress is saved before the next agent starts.** An agent that depends on another waits until that one's result is stored. A run can be reopened, and an unfinished one resumed from the agents that finished.
 - **Agents propose, the app writes.** Agents never edit project files or run Git. They reply with complete files, and the app writes and pushes only what the person confirmed.
+- **Two modes sharing one safe pipeline.** Toggling between **Agentic workflow** and **Regular chat** lets smaller updates and quick questions skip full decomposition and spec planning while still reusing the same pluggable LLM layer, optional repo and custom-file context, side-by-side diff review, secret scan, and GitHub push.
 - **Established planning methods.** Beyond basic task decomposition, the app supports structured framework methods like **BMad** — drafting an editable spec with stories, acceptance criteria and capabilities before planning the agents. Because BMad already provides a familiar planning pattern and team-of-agents pattern, the app acts more like **BMad as an interface**, making runs visual, predictable and far more useful on real projects.
 
 ## What broke
@@ -116,7 +117,7 @@ Now that AI Agent Wrapper supports **all models**, a fixed formula breaks down e
 ## What's next
 
 - **Take a heavier look at regression models for multi-model estimates.** Supporting all models means each provider uses tokens differently and prices them differently. Collecting runs across providers and training a model-aware regression model is essential for accurate token, cost and time predictions.
-- **Refine the Agentic vs. Regular Chat workflow.** Adding **Agentic Chat** and **Regular Chat** modes gave smaller updates and quick questions a dedicated, lightweight path without the overhead of full task decomposition or **BMad** planning; next is making it effortless to hand off a chat session into a multi-agent run when a quick fix grows larger.
+- **Refine the Agentic workflow vs. Regular chat handoff.** Adding the toggle between **Agentic workflow** and **Regular chat** gave smaller updates and quick questions a dedicated, lightweight path without the overhead of full task decomposition or **BMad** planning; next is making it effortless to hand off a chat session into a multi-agent run when a quick fix grows larger.
 - **Benchmark more runs across models and frameworks.** Every run in the tables above used Claude Opus 5.5; next is gathering real run data across other providers and BMad spec-first runs to see where cost and quality diverge.
 - **Make the choice of tools more dependable,** by doing more runs on different kinds of projects to see what works and what doesn't:
   - **Trusted servers first.** The app already offers only companies' official MCP servers. I want to check that it reliably picks the best one for the task.
