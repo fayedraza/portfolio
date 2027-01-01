@@ -25,6 +25,38 @@ the Claude Code agent, and turning on production.
 
 ---
 
+## Sync Pipeline Diagram
+
+The following diagram illustrates the complete step-by-step sync workflow from local authoring through validation, staging deployment, and production promotion:
+
+```mermaid
+flowchart TD
+    subgraph Local ["Local Environment"]
+        A[Edit Content: Markdown & YAML] --> B["portfolio-sync validate"]
+        B --> C["portfolio-sync plan / sync --target staging"]
+    end
+
+    subgraph CI ["GitHub Actions Workflow (.github/workflows/notion-sync.yml)"]
+        D["1. validate Job\n(Unit Tests + Schema Check)"] --> E["2. stage Job\n(Syncs to Private Staging Copy)"]
+        E --> F["3. promote Job\n(Requires GitHub Environment Approval)"]
+    end
+
+    subgraph Notion ["Notion Workspace"]
+        G[Private Staging Copy]
+        H[Live Production Page]
+    end
+
+    Local -- "PR / Merge to main" --> CI
+    E -.-> G
+    F -.->|"User Approves PR/Deploy"| H
+
+    style Local fill:#f9f,stroke:#333,stroke-width:2px
+    style CI fill:#bbf,stroke:#333,stroke-width:2px
+    style Notion fill:#bfb,stroke:#333,stroke-width:2px
+```
+
+---
+
 ## Contents
 
 1. [Repo layout](#repo-layout)
@@ -252,6 +284,6 @@ The sync never touches:
 | `no editable block before the databases to anchor the about section` | Add an "About me" heading at the very top of that Notion page by hand, then rerun |
 | A Notion API error like `object_not_found` | That target's integration isn't connected to the page, or you're using the wrong token (the staging token can't see the live page) |
 | Agent can't read Notion | In Claude Code run `/mcp` and authenticate `notion` |
-| Agent doesn't know `/sync-notion` | Run `scripts/install-claude.sh` and restart Claude Code |
-| "Promote to production" was skipped | Expected after a merge. If you ticked `publish`, read the **Production** section at the end of the stage summary. Either `PRODUCTION_ENABLED` isn't `true` (a repository variable), or staging was skipped |
-| Promote ran but changed nothing | `notion/production` already includes that commit. There was nothing new to publish |
+| Agent can't trigger production | Run `gh auth login`, or use **Actions → Run workflow** on GitHub |
+| "Promote to production" was skipped | `notion/production` already includes that commit. There was nothing new to publish |
+
