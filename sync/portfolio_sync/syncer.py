@@ -273,19 +273,16 @@ class Syncer:
             self._projects_parent_loaded = True
         return self._projects_parent
 
-    def _ensure_home_backlink(self, page_id: str, label: str, details: list[str]) -> None:
-        """Ensure top-level pages like Projects and Paper Reviews start with a '← Home' link."""
-        desired = text_runs("← ") + [page_mention(self.target.home_page)]
+    def _remove_home_backlink(self, page_id: str, label: str, details: list[str]) -> None:
+        """Remove any previously added leading '← Home' paragraph from Projects or Paper Reviews."""
+        target_sig = signature(text_runs("← ") + [page_mention(self.target.home_page)])
         blocks = self.notion.children(page_id)
         if blocks and blocks[0].get("type") == "paragraph":
             first_rich = (blocks[0].get("paragraph") or {}).get("rich_text") or []
-            if signature(first_rich) == signature(desired):
-                return
-        details.append(f"add '← Home' link to '{label}' page")
-        if not self.dry_run:
-            self.notion.append_children(
-                page_id, [block_payload("paragraph", desired)], position={"type": "start"}
-            )
+            if signature(first_rich) == target_sig:
+                details.append(f"remove '← Home' link from '{label}' page")
+                if not self.dry_run:
+                    self.notion.delete_block(blocks[0]["id"])
 
     def _resolve_research_page(self, *, create: bool) -> tuple[str | None, bool]:
         """Find or create 'Paper Reviews', preferring configured research_page ID."""
@@ -538,9 +535,9 @@ class Syncer:
             for page_id in unused_resume_pages:
                 self.notion.archive_page(page_id)
         if uses_projects:
-            self._ensure_home_backlink(self.target.projects_page, "Projects", details)
+            self._remove_home_backlink(self.target.projects_page, "Projects", details)
         if uses_research and research_page_id and research_page_id != _PENDING_RESEARCH_PAGE:
-            self._ensure_home_backlink(research_page_id, RESEARCH_PAGE_TITLE, details)
+            self._remove_home_backlink(research_page_id, RESEARCH_PAGE_TITLE, details)
         self.report.add("about", "update" if details else "unchanged", details)
 
     def _resume_plan(self, files: list[dict]) -> tuple[Path | None, list[dict]]:
