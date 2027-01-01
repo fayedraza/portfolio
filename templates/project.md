@@ -1,10 +1,10 @@
 ---
 # Copy to content/projects/<key>.md. The frontmatter is the "My projects" gallery row.
-# Everything below the closing --- is the write-up page under "Projects".
+# Everything below the closing --- is the page that opens from the card.
 
 key: my-project              # must equal the file name; stable match key (hidden "Key" property)
 name: My Project             # gallery title
-icon: "🧪"                    # emoji used for the row and the write-up page
+icon: "🧪"                    # emoji shown on the card and its page
 summary: One sentence that says what it does and for whom.
 status: Current              # an allowed Status option: Current | Past
 dates:

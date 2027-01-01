@@ -45,7 +45,8 @@ class NotionStub:
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         raw = request.content
-        body = json.loads(raw) if raw else None
+        multipart = request.headers.get("content-type", "").startswith("multipart/")
+        body = raw if multipart else json.loads(raw) if raw else None
         path = request.url.path
         if path.startswith(API_PREFIX):
             path = path[len(API_PREFIX):]

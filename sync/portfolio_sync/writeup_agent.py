@@ -11,13 +11,13 @@ they are in Notion:
   - child pages and inline databases (for example "Results and Lessons");
   - uploaded images and files (they can't be recreated from the repo);
   - block types this converter can't produce (callouts, toggles, columns, ...);
-  - list items or headings that contain nested blocks.
+  - headings that contain nested blocks, and list items nested more than one level.
 Block IDs differ between the staging and production copies, so a keep marker
 only matches one copy. That is fine: the automatic rules above protect uploaded
 and unsupported blocks in both copies.
 
 Supported Markdown: # / ## / ### headings, paragraphs (wrapped lines are joined),
-- / * bullets, 1. numbered items, > quotes, --- dividers, fenced code,
+- / * bullets and 1. numbered items (one nested level, indented), > quotes, --- dividers, fenced code,
 pipe tables (first row is the header), ![caption](https://...) images on their
 own line, **bold**, [label](https://...) links and [label](notion:<page-id>)
 page mentions. Other HTML comments are ignored.
@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 
 from .notion_api import Notion
 from .richtext import inline_rich_text, page_mention, signature, text_runs
@@ -34,6 +35,7 @@ TEXT_TYPES = (
     "paragraph", "heading_1", "heading_2", "heading_3",
     "bulleted_list_item", "numbered_list_item", "quote",
 )
+LIST_TYPES = {"bulleted_list_item", "numbered_list_item"}
 IN_PLACE_TYPES = set(TEXT_TYPES) | {"code"}
 MANAGED_TYPES = set(TEXT_TYPES) | {"code", "divider", "image", "table"}
 CONTAINER_TYPES = {"child_page", "child_database"}
@@ -55,7 +57,8 @@ MENTION_RE = re.compile(r"\[([^\]]*)\]\(notion:([0-9a-fA-F-]{32,36})\)")
 HEADING_RE = re.compile(r"^(#{1,3})\s+(.*)$")
 BULLET_RE = re.compile(r"^[-*+]\s+(.*)$")
 NUMBER_RE = re.compile(r"^\d+[.)]\s+(.*)$")
-IMAGE_RE = re.compile(r"^!\[([^\]]*)\]\((https?://[^)\s]+)\)$")
+# The caption may contain links: ![Photo from [Unsplash](https://...)](https://...)
+IMAGE_RE = re.compile(r"^!\[((?:[^\[\]]|\[[^\[\]]*\]\([^()\s]*\))*)\]\((https?://[^)\s]+)\)$")
 DIVIDER_RE = re.compile(r"^(-{3,}|\*{3,}|_{3,})$")
 TABLE_SEP_RE = re.compile(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$")
 CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")
@@ -96,6 +99,14 @@ def _text_block(block_type: str, md: str) -> Desired:
     runs = rich(md)
     payload = {"object": "block", "type": block_type, block_type: {"rich_text": runs}}
     return Desired(block_type, payload, (block_type, signature(runs)))
+
+
+def _list_item(block_type: str, md: str, kids: list[Desired]) -> Desired:
+    item = _text_block(block_type, md)
+    if kids:
+        item.payload[block_type]["children"] = [k.payload for k in kids]
+        item.sig = (*item.sig, tuple(k.sig for k in kids))
+    return item
 
 
 def _code_block(code: str, lang: str) -> Desired:
@@ -228,7 +239,18 @@ def parse_markdown(md: str) -> tuple[list[Desired], set[str]]:
             if item:
                 flush()
                 extra, i = continuation(i + 1)
-                blocks.append(_text_block(block_type, " ".join([item.group(1).strip(), *extra])))
+                kids: list[Desired] = []
+                while i < len(lines) and lines[i][:1] in (" ", "\t"):
+                    nested = lines[i].strip()
+                    bullet, number = BULLET_RE.match(nested), NUMBER_RE.match(nested)
+                    if not (bullet or number):
+                        break
+                    more, i = continuation(i + 1)
+                    kids.append(_text_block(
+                        "bulleted_list_item" if bullet else "numbered_list_item",
+                        " ".join([(bullet or number).group(1).strip(), *more]),
+                    ))
+                blocks.append(_list_item(block_type, " ".join([item.group(1).strip(), *extra]), kids))
                 break
         else:
             if s.startswith(">"):
@@ -243,7 +265,16 @@ def parse_markdown(md: str) -> tuple[list[Desired], set[str]]:
 
 
 # ------------------------------------------------------------------ comparing
-def is_protected(block: dict, keep: set[str]) -> bool:
+def _nested_items(notion: Notion, block: dict) -> list[dict] | None:
+    """The items nested in a list item, or None if it holds anything this converter can't rebuild."""
+    if "_nested" not in block:
+        kids = notion.children(block["id"])
+        simple = all(k.get("type") in LIST_TYPES and not k.get("has_children") for k in kids)
+        block["_nested"] = kids if simple else None
+    return block["_nested"]
+
+
+def is_protected(notion: Notion, block: dict, keep: set[str]) -> bool:
     block_type = block.get("type")
     if _norm_id(block.get("id", "")) in keep:
         return True
@@ -251,6 +282,8 @@ def is_protected(block: dict, keep: set[str]) -> bool:
         return True
     if block_type == "image" and (block.get("image") or {}).get("type") != "external":
         return True
+    if block.get("has_children") and block_type in LIST_TYPES:
+        return _nested_items(notion, block) is None
     if block.get("has_children") and block_type != "table":
         return True
     return False
@@ -260,7 +293,10 @@ def current_signature(notion: Notion, block: dict) -> tuple:
     block_type = block.get("type")
     data = block.get(block_type) or {}
     if block_type in TEXT_TYPES:
-        return (block_type, signature(data.get("rich_text")))
+        sig = (block_type, signature(data.get("rich_text")))
+        if block_type in LIST_TYPES and block.get("has_children"):
+            return (*sig, tuple(current_signature(notion, k) for k in _nested_items(notion, block) or []))
+        return sig
     if block_type == "code":
         return ("code", data.get("language"), signature(data.get("rich_text")))
     if block_type == "divider":
@@ -280,45 +316,50 @@ def current_signature(notion: Notion, block: dict) -> tuple:
 class Plan:
     updates: list[tuple[dict, Desired]] = field(default_factory=list)
     deletes: list[dict] = field(default_factory=list)
-    creates: list[Desired] = field(default_factory=list)
-    after: str | None = None
+    inserts: list[tuple[str | None, list[Desired]]] = field(default_factory=list)  # (after block, blocks)
     protected: int = 0
 
     def is_empty(self) -> bool:
-        return not (self.updates or self.deletes or self.creates)
+        return not (self.updates or self.deletes or self.inserts)
 
 
 def make_plan(notion: Notion, current: list[dict], desired: list[Desired], keep: set[str]) -> Plan:
-    managed = [b for b in current if not is_protected(b, keep)]
+    """The smallest set of edits, each made where it belongs, so protected blocks keep their place."""
+    managed = [b for b in current if not is_protected(notion, b, keep)]
     plan = Plan(protected=len(current) - len(managed))
-    n = 0
-    while n < min(len(managed), len(desired)):
-        block, want = managed[n], desired[n]
-        if current_signature(notion, block) == want.sig:
-            n += 1
+    have = [current_signature(notion, b) for b in managed]
+    matcher = SequenceMatcher(None, have, [d.sig for d in desired], autojunk=False)
+    for tag, i, i_end, j, j_end in matcher.get_opcodes():
+        if tag == "equal":
             continue
-        if block.get("type") == want.kind and want.kind in IN_PLACE_TYPES:
-            plan.updates.append((block, want))
-            n += 1
-            continue
-        break
-    plan.deletes = managed[n:]
-    plan.creates = desired[n:]
-    # New blocks go right after the last kept managed block. With nothing kept,
-    # they go after the first managed block (which is then deleted), so they take
-    # its place; on a page with no managed blocks they are appended at the end.
-    if n:
-        plan.after = managed[n - 1]["id"]
-    elif managed:
-        plan.after = managed[0]["id"]
+        # Rewrite in place for as long as the kinds line up. Nested items are replaced instead.
+        while (
+            i < i_end and j < j_end and managed[i].get("type") == desired[j].kind
+            and desired[j].kind in IN_PLACE_TYPES and "_nested" not in managed[i]
+            and "children" not in desired[j].payload[desired[j].kind]
+        ):
+            plan.updates.append((managed[i], desired[j]))
+            i, j = i + 1, j + 1
+        deletes, creates = managed[i:i_end], desired[j:j_end]
+        if creates and i == 0 and managed:
+            # Notion can only insert after a block. To go first, take the place of the
+            # first managed block, adding it back below if it was meant to stay.
+            if not deletes:
+                creates = creates + [desired[j_end]]
+                deletes = managed[:1]
+            plan.inserts.append((managed[0]["id"], creates))
+        elif creates:
+            plan.inserts.append((managed[i - 1]["id"] if i else None, creates))
+        plan.deletes += deletes
     return plan
 
 
 def apply_plan(notion: Notion, page_id: str, plan: Plan) -> None:
     for block, want in plan.updates:
         notion.update_block(block["id"], {want.kind: want.payload[want.kind]})
-    if plan.creates:
-        notion.append_children(page_id, [d.payload for d in plan.creates], after=plan.after)
+    # Last first, so two groups that follow the same block end up in page order.
+    for after, blocks in reversed(plan.inserts):
+        notion.append_children(page_id, [d.payload for d in blocks], after=after)
     for block in plan.deletes:
         notion.delete_block(block["id"])
 
@@ -331,8 +372,8 @@ def describe(plan: Plan) -> str | None:
         parts.append(f"{len(plan.updates)} updated")
     if plan.deletes:
         parts.append(f"{len(plan.deletes)} removed")
-    if plan.creates:
-        parts.append(f"{len(plan.creates)} added")
+    if plan.inserts:
+        parts.append(f"{sum(len(blocks) for _, blocks in plan.inserts)} added")
     text = "blocks " + ", ".join(parts)
     if plan.protected:
         text += f" ({plan.protected} protected block(s) left in place)"

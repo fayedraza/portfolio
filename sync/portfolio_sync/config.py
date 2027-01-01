@@ -14,6 +14,7 @@ DEFAULT_STATE_PATH = ".notion-sync/state.json"
 DEFAULT_MODEL = "claude-opus-5-5"
 DEFAULT_NOTION_VERSION = "2025-09-03"
 TARGET_FIELDS = ("home_page", "projects_page", "gallery_data_source", "career_data_source")
+OPTIONAL_TARGET_FIELDS = ("research_page",)
 _ID_RE = re.compile(r"^[0-9a-f]{32}$")
 
 
@@ -36,6 +37,7 @@ class Target:
     projects_page: str
     gallery_data_source: str
     career_data_source: str
+    research_page: str = ""
 
     @property
     def home_url(self) -> str:
@@ -65,6 +67,11 @@ class Settings:
                 raise ConfigError(f"target '{name}' has no {f}: {hint}")
             if not _ID_RE.match(value):
                 raise ConfigError(f"target '{name}' {f} '{value}' is not a Notion ID: {hint}")
+        for f in OPTIONAL_TARGET_FIELDS:
+            value = getattr(target, f)
+            if value and not _ID_RE.match(value):
+                hint = f"set targets.{name}.{f} in {self.config_path.name} or NOTION_{name.upper()}_{f.upper()}"
+                raise ConfigError(f"target '{name}' {f} '{value}' is not a Notion ID: {hint}")
         return target
 
 
@@ -87,7 +94,7 @@ def load_settings(repo_root: Path | None = None) -> Settings:
         values = values or {}
         ids = {
             f: normalize_id(os.environ.get(f"NOTION_{str(name).upper()}_{f.upper()}") or values.get(f))
-            for f in TARGET_FIELDS
+            for f in (*TARGET_FIELDS, *OPTIONAL_TARGET_FIELDS)
         }
         targets[str(name)] = Target(name=str(name), **ids)
 
