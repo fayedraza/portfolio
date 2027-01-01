@@ -5,6 +5,7 @@ import datetime as _dt
 import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from urllib.parse import urlparse
 
 import yaml
 
@@ -426,10 +427,16 @@ def load_content(root: Path) -> tuple[Content, list[str]]:
             else:
                 resume_dir = root / RESUME_DIR
                 pdfs = sorted(p.name for p in resume_dir.glob("*.pdf")) if resume_dir.is_dir() else []
-                if pdfs:
+                linked_pdf = any(
+                    link.label.strip().casefold() == "resume"
+                    and link.url
+                    and any(urlparse(link.url).path.lower().endswith("/" + pdf.lower()) for pdf in pdfs)
+                    for link in content.about.links
+                )
+                if pdfs and not linked_pdf:
                     errors.append(
-                        f"{ABOUT_PATH}: 'resume' is not set, but {RESUME_DIR}/{pdfs[0]} exists; "
-                        f"set 'resume: {RESUME_DIR}/{pdfs[0]}' so it is uploaded as a PDF in Notion"
+                        f"{ABOUT_PATH}: 'resume' is not set and no direct PDF link references {pdfs[0]}; "
+                        f"set 'resume: {RESUME_DIR}/{pdfs[0]}' or link to its direct hosted PDF URL"
                     )
         except ContentError as exc:
             errors.append(str(exc))
@@ -511,10 +518,18 @@ def validate(content: Content, allowed: dict[str, list[str]]) -> list[str]:
     if content.about:
         for link in content.about.links:
             if link.label.strip().casefold() == "resume" and link.notion_page != "resume":
-                errors.append(
-                    f"{ABOUT_PATH}: 'Resume' must use 'notion_page: resume' backed by the 'resume:' PDF field "
-                    f"(in {RESUME_DIR}/), not an external URL."
+                parsed = urlparse(link.url or "")
+                host = (parsed.hostname or "").lower()
+                is_direct_pdf = (
+                    parsed.scheme == "https"
+                    and parsed.path.lower().endswith(".pdf")
+                    and host not in ("github.com", "www.github.com", "raw.githubusercontent.com")
                 )
+                if not is_direct_pdf:
+                    errors.append(
+                        f"{ABOUT_PATH}: 'Resume' link must point to a direct hosted PDF URL "
+                        f"(e.g. GitHub Pages *.github.io/.../*.pdf, not github.com) or use 'notion_page: resume'."
+                    )
             if link.notion_page == "resume" and not content.about.resume:
                 errors.append(
                     f"{ABOUT_PATH}: link with 'notion_page: resume' requires 'resume:' pointing to a PDF "

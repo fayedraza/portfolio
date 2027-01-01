@@ -239,28 +239,29 @@ def _home_with_old_links() -> list[dict]:
     ]
 
 
-def test_about_sync_auto_creates_research_page_under_home_and_moves_projects(notion_stub, tmp_path):
+def _home_backlink() -> dict:
+    return block("back", "paragraph", [rich("← "), mention(HOME, "Home")])
+
+
+def test_about_sync_auto_creates_research_page_under_home_and_adds_backlinks(notion_stub, tmp_path):
     target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
-    proj_page = {**page(PROJECTS), "parent": {"type": "page_id", "page_id": BLANK_ROW}}
+    proj_page = {**page(PROJECTS), "parent": {"type": "workspace", "workspace": True}}
     notion_stub.on("GET", rf"pages/{PROJECTS}", proj_page)
-    notion_stub.on("POST", rf"pages/{PROJECTS}/move", page(PROJECTS))
-    notion_stub.on("GET", rf"blocks/{BLANK_ROW}/children", list_response([block(PROJECTS, "child_page", title="Projects")]))
     notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(_home_with_old_links()))
     notion_stub.on("POST", r"pages", page(RESEARCH_PAGE))
     notion_stub.on("PATCH", r"blocks/p2", block("p2", "paragraph"))
+    notion_stub.on("GET", rf"blocks/{PROJECTS}/children", list_response([block("i1", "paragraph", [rich("Intro")])]))
+    notion_stub.on("PATCH", rf"blocks/{PROJECTS}/children", list_response([{"id": "b1"}]))
+    notion_stub.on("GET", rf"blocks/{RESEARCH_PAGE}/children", list_response([]))
+    notion_stub.on("PATCH", rf"blocks/{RESEARCH_PAGE}/children", list_response([{"id": "b2"}]))
 
     report = _run_sync(tmp_path, target, Content(about=_about_with_research()), ChangeSet(about=True))
 
     assert report.errors == []
-    (move,) = notion_stub.find("POST", rf"pages/{PROJECTS}/move")
-    assert move.body == {"parent": {"type": "page_id", "page_id": HOME}}
-
     (create,) = notion_stub.find("POST", r"pages")
     assert create.body["parent"] == {"type": "page_id", "page_id": HOME}
     assert create.body["properties"]["title"]["title"][0]["text"]["content"] == RESEARCH_PAGE_TITLE
     assert create.body["icon"] == {"type": "emoji", "emoji": RESEARCH_PAGE_ICON}
-    intro = create.body["children"][0]["paragraph"]["rich_text"][0]["text"]["content"]
-    assert "papers by other authors" in intro
 
     (patch,) = notion_stub.find("PATCH", r"blocks/p2")
     mentions = [
@@ -269,30 +270,31 @@ def test_about_sync_auto_creates_research_page_under_home_and_moves_projects(not
         if r.get("type") == "mention"
     ]
     assert mentions == [PROJECTS, RESEARCH_PAGE]
-    assert report.changes[0].details[:2] == [
-        "move 'Projects' page under home page",
-        f"create '{RESEARCH_PAGE_TITLE}' page",
-    ]
+
+    (proj_back,) = notion_stub.find("PATCH", rf"blocks/{PROJECTS}/children")
+    assert proj_back.body["position"] == {"type": "start"}
+    assert proj_back.body["children"][0]["paragraph"]["rich_text"][1]["mention"]["page"]["id"] == HOME
+    (res_back,) = notion_stub.find("PATCH", rf"blocks/{RESEARCH_PAGE}/children")
+    assert res_back.body["position"] == {"type": "start"}
+    assert res_back.body["children"][0]["paragraph"]["rich_text"][1]["mention"]["page"]["id"] == HOME
 
 
 def test_about_sync_dry_run_reports_research_page_creation_without_writing(notion_stub, tmp_path):
     target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
-    proj_page = {**page(PROJECTS), "parent": {"type": "page_id", "page_id": BLANK_ROW}}
+    proj_page = {**page(PROJECTS), "parent": {"type": "workspace", "workspace": True}}
     notion_stub.on("GET", rf"pages/{PROJECTS}", proj_page)
-    notion_stub.on("GET", rf"blocks/{BLANK_ROW}/children", list_response([]))
     notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(_home_with_old_links()))
+    notion_stub.on("GET", rf"blocks/{PROJECTS}/children", list_response([_home_backlink()]))
 
     report = _run_sync(tmp_path, target, Content(about=_about_with_research()), ChangeSet(about=True), dry_run=True)
 
     assert report.errors == []
     assert notion_stub.writes() == []
-    assert "move 'Projects' page under home page" in report.changes[0].details
     assert f"create '{RESEARCH_PAGE_TITLE}' page" in report.changes[0].details
 
 
-def test_about_sync_reuses_existing_research_page_without_writes(notion_stub, tmp_path):
-    target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
-    proj_page = {**page(PROJECTS), "parent": {"type": "page_id", "page_id": HOME}}
+def test_about_sync_reuses_configured_top_level_research_page_without_writes(notion_stub, tmp_path):
+    target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS, research_page=RESEARCH_PAGE)
     home_blocks = _home_with_old_links()
     home_blocks[2] = block("p2", "paragraph", [
         rich("GitHub", link="https://github.com/u"),
@@ -303,9 +305,9 @@ def test_about_sync_reuses_existing_research_page_without_writes(notion_stub, tm
         rich(" · "),
         rich("Resume", link="https://github.com/u/r.pdf"),
     ])
-    home_blocks.append(block(RESEARCH_PAGE, "child_page", title=RESEARCH_PAGE_TITLE))
-    notion_stub.on("GET", rf"pages/{PROJECTS}", proj_page)
     notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))
+    notion_stub.on("GET", rf"blocks/{PROJECTS}/children", list_response([_home_backlink()]))
+    notion_stub.on("GET", rf"blocks/{RESEARCH_PAGE}/children", list_response([_home_backlink()]))
 
     report = _run_sync(tmp_path, target, Content(about=_about_with_research()), ChangeSet(about=True))
 
@@ -314,96 +316,8 @@ def test_about_sync_reuses_existing_research_page_without_writes(notion_stub, tm
     assert notion_stub.writes() == []
 
 
-def test_about_sync_moves_existing_projects_and_research_out_of_blank_row(notion_stub, tmp_path):
-    target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
-    proj_page = {**page(PROJECTS), "parent": {"type": "page_id", "page_id": BLANK_ROW}}
-    home_blocks = _home_with_old_links()
-    home_blocks[2] = block("p2", "paragraph", [
-        rich("GitHub", link="https://github.com/u"),
-        rich(" · "),
-        mention(PROJECTS, "Projects"),
-        rich(" · "),
-        mention(RESEARCH_PAGE, RESEARCH_PAGE_TITLE),
-        rich(" · "),
-        rich("Resume", link="https://github.com/u/r.pdf"),
-    ])
-    notion_stub.on("GET", rf"pages/{PROJECTS}", proj_page)
-    notion_stub.on(
-        "GET", rf"blocks/{BLANK_ROW}/children",
-        list_response([block(RESEARCH_PAGE, "child_page", title=RESEARCH_PAGE_TITLE)]),
-    )
-    notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))
-    notion_stub.on("POST", rf"pages/{PROJECTS}/move", page(PROJECTS))
-    notion_stub.on("POST", rf"pages/{RESEARCH_PAGE}/move", page(RESEARCH_PAGE))
-
-    report = _run_sync(tmp_path, target, Content(about=_about_with_research()), ChangeSet(about=True))
-
-    assert report.errors == []
-    assert [(c.method, c.path, c.body) for c in notion_stub.writes()] == [
-        ("POST", f"pages/{PROJECTS}/move", {"parent": {"type": "page_id", "page_id": HOME}}),
-        ("POST", f"pages/{RESEARCH_PAGE}/move", {"parent": {"type": "page_id", "page_id": HOME}}),
-    ]
-    assert report.changes[0].details == [
-        "move 'Projects' page under home page",
-        f"move '{RESEARCH_PAGE_TITLE}' page under home page",
-    ]
-
-
-def test_about_sync_restores_trashed_blank_row_moves_pages_and_rearchives(notion_stub, tmp_path):
-    target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
-    trashed_proj = {**page(PROJECTS), "in_trash": True, "archived": True, "parent": {"type": "page_id", "page_id": BLANK_ROW}}
-    restored_proj = {**page(PROJECTS), "in_trash": False, "archived": False, "parent": {"type": "page_id", "page_id": BLANK_ROW}}
-    home_blocks = _home_with_old_links()
-    home_blocks[2] = block("p2", "paragraph", [
-        rich("GitHub", link="https://github.com/u"),
-        rich(" · "),
-        mention(PROJECTS, "Projects"),
-        rich(" · "),
-        mention(RESEARCH_PAGE, RESEARCH_PAGE_TITLE),
-        rich(" · "),
-        rich("Resume", link="https://github.com/u/r.pdf"),
-    ])
-    notion_stub.on("GET", rf"pages/{PROJECTS}", trashed_proj, restored_proj)
-    notion_stub.on("PATCH", rf"pages/{BLANK_ROW}", page(BLANK_ROW))
-    notion_stub.on(
-        "GET", rf"blocks/{BLANK_ROW}/children",
-        list_response([block(RESEARCH_PAGE, "child_page", title=RESEARCH_PAGE_TITLE)]),
-    )
-    notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))
-    notion_stub.on("POST", rf"pages/{PROJECTS}/move", page(PROJECTS))
-    notion_stub.on("POST", rf"pages/{RESEARCH_PAGE}/move", page(RESEARCH_PAGE))
-
-    report = _run_sync(tmp_path, target, Content(about=_about_with_research()), ChangeSet(about=True))
-
-    assert report.errors == []
-    assert [(c.method, c.path, c.body) for c in notion_stub.writes()] == [
-        ("PATCH", f"pages/{BLANK_ROW}", {"in_trash": False}),
-        ("POST", f"pages/{PROJECTS}/move", {"parent": {"type": "page_id", "page_id": HOME}}),
-        ("POST", f"pages/{RESEARCH_PAGE}/move", {"parent": {"type": "page_id", "page_id": HOME}}),
-        ("PATCH", f"pages/{BLANK_ROW}", {"archived": True}),
-    ]
-
-
-def test_about_sync_reports_clear_error_when_trashed_parent_cannot_be_restored(notion_stub, tmp_path):
-    from notion_stub import api_error
-
-    target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
-    trashed_proj = {**page(PROJECTS), "in_trash": True, "archived": True, "parent": {"type": "page_id", "page_id": BLANK_ROW}}
-    notion_stub.on("GET", rf"pages/{PROJECTS}", trashed_proj)
-    notion_stub.on("PATCH", rf"pages/{BLANK_ROW}", api_error(404, "object_not_found", "Could not find page"))
-    notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(_home_with_old_links()))
-
-    report = _run_sync(tmp_path, target, Content(about=_about_with_research()), ChangeSet(about=True))
-
-    assert any(BLANK_ROW in w and "Notion Trash" in w for w in report.warnings)
-    assert any(BLANK_ROW in e and "Notion Trash" in e for e in report.errors)
-    # Never creates a duplicate Paper Reviews page when legacy parent is unreadable
-    assert notion_stub.find("POST", r"pages") == []
-
-
 def test_about_sync_renames_legacy_research_papers_page_to_paper_reviews(notion_stub, tmp_path):
     target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
-    proj_page = {**page(PROJECTS), "parent": {"type": "page_id", "page_id": HOME}}
     home_blocks = _home_with_old_links()
     home_blocks[2] = block("p2", "paragraph", [
         rich("GitHub", link="https://github.com/u"),
@@ -415,8 +329,9 @@ def test_about_sync_renames_legacy_research_papers_page_to_paper_reviews(notion_
         rich("Resume", link="https://github.com/u/r.pdf"),
     ])
     home_blocks.append(block(RESEARCH_PAGE, "child_page", title="Research Papers"))
-    notion_stub.on("GET", rf"pages/{PROJECTS}", proj_page)
     notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))
+    notion_stub.on("GET", rf"blocks/{PROJECTS}/children", list_response([_home_backlink()]))
+    notion_stub.on("GET", rf"blocks/{RESEARCH_PAGE}/children", list_response([_home_backlink()]))
     notion_stub.on("PATCH", rf"pages/{RESEARCH_PAGE}", page(RESEARCH_PAGE))
 
     report = _run_sync(tmp_path, target, Content(about=_about_with_research()), ChangeSet(about=True))

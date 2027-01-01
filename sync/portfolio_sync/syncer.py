@@ -39,7 +39,9 @@ from .mapping import (
 )
 from .notion_api import Notion
 from .report import Report
-from .richtext import custom_emoji_name, mentioned_page_id, page_mention, plain_rich_text, signature, to_plain
+from .richtext import (
+    custom_emoji_name, mentioned_page_id, page_mention, plain_rich_text, signature, text_runs, to_plain,
+)
 
 ABOUT_STOP_TYPES = {"child_database", "child_page"}
 MASS_ARCHIVE_LIMIT = 3
@@ -116,10 +118,7 @@ class Syncer:
         self._career: RowIndex | None = None
         self._project_links: dict[str, str] | None = None
         self._projects_parent: str | None = None
-        self._projects_trashed: bool = False
         self._projects_parent_loaded: bool = False
-        self._restored_legacy_parent: str | None = None
-        self._legacy_parent_unreadable: bool = False
         self._research_page: str | None = None
         self._research_pages_cache: dict[str, str] | None = None
         self._resume_page: str | None = None
@@ -159,7 +158,6 @@ class Syncer:
                         f"{name} row '{page_plain(page).get(NAME)}' ({page['id']}) has no Key and matched "
                         "nothing in the repo; left alone."
                     )
-        self._rearchive_legacy_parent()
 
     def _archive_check(self, cs: ChangeSet) -> bool:
         """Refuse the whole run (before any write) if it would archive too much."""
@@ -180,7 +178,7 @@ class Syncer:
                 career |= career_keys - set(self.content.career)
             career &= career_keys
         if research:
-            research_page_id, _, _ = self._resolve_research_page(create=False)
+            research_page_id, _ = self._resolve_research_page(create=False)
             if research_page_id:
                 research_titles = set(self._research_pages(research_page_id))
             research &= research_titles
@@ -266,117 +264,63 @@ class Syncer:
                     return block["id"], raw
         return None
 
-    def _projects_page_info(self) -> tuple[str | None, bool]:
-        """Current (parent_page_id, is_trashed) of the Projects page, cached."""
+    def _projects_parent_id(self) -> str | None:
+        """Current parent page ID of the Projects page, if it is a page_id."""
         if not self._projects_parent_loaded:
             proj = self.notion.retrieve_page(self.target.projects_page)
             parent = proj.get("parent") or {}
             self._projects_parent = parent.get("page_id") if parent.get("type") == "page_id" else None
-            self._projects_trashed = bool(proj.get("in_trash") or proj.get("archived"))
             self._projects_parent_loaded = True
-        return self._projects_parent, self._projects_trashed
+        return self._projects_parent
 
-    def _restore_legacy_parent(self, parent_id: str) -> bool:
-        """Temporarily restore a trashed legacy container so child pages can be moved out."""
-        if self._restored_legacy_parent and _norm(self._restored_legacy_parent) == _norm(parent_id):
-            return True
-        if self._legacy_parent_unreadable:
-            return False
-        try:
-            self.notion.restore_page(parent_id)
-        except HTTPResponseError as exc:
-            self._legacy_parent_unreadable = True
-            self.report.warnings.append(
-                f"about: could not restore trashed parent {parent_id} ({exc}); "
-                "restore it from Notion Trash once and rerun."
-            )
-            return False
-        self._restored_legacy_parent = parent_id
-        return True
-
-    def _rearchive_legacy_parent(self) -> None:
-        """Put a temporarily restored legacy container back in trash once children are moved."""
-        parent_id = self._restored_legacy_parent
-        if not parent_id or self.dry_run:
-            return
-        self._restored_legacy_parent = None
-        try:
-            self.notion.archive_page(parent_id)
-        except HTTPResponseError as exc:
-            self.report.warnings.append(
-                f"about: moved pages out of {parent_id}, but could not re-trash it ({exc})."
+    def _ensure_home_backlink(self, page_id: str, label: str, details: list[str]) -> None:
+        """Ensure top-level pages like Projects and Paper Reviews start with a '← Home' link."""
+        desired = text_runs("← ") + [page_mention(self.target.home_page)]
+        blocks = self.notion.children(page_id)
+        if blocks and blocks[0].get("type") == "paragraph":
+            first_rich = (blocks[0].get("paragraph") or {}).get("rich_text") or []
+            if signature(first_rich) == signature(desired):
+                return
+        details.append(f"add '← Home' link to '{label}' page")
+        if not self.dry_run:
+            self.notion.append_children(
+                page_id, [block_payload("paragraph", desired)], position={"type": "start"}
             )
 
-    def _ensure_projects_under_home(self) -> bool:
-        """Move Projects directly under the home page if it sits in another page (e.g. a blank row)."""
-        parent_id, trashed = self._projects_page_info()
-        if not parent_id or _norm(parent_id) == _norm(self.target.home_page):
-            if trashed and not self.dry_run:
-                self.notion.restore_page(self.target.projects_page)
-                self._projects_trashed = False
-            return False
-        if self.dry_run:
-            return True
-        if trashed:
-            if not self._restore_legacy_parent(parent_id):
-                return False
-            refreshed = self.notion.retrieve_page(self.target.projects_page)
-            if refreshed.get("in_trash") or refreshed.get("archived"):
-                self.notion.restore_page(self.target.projects_page)
-            self._projects_trashed = False
-        self.notion.move_page(self.target.projects_page, self.target.home_page)
-        return True
-
-    def _resolve_research_page(self, *, create: bool) -> tuple[str | None, bool, bool]:
-        """Find or create 'Paper Reviews' directly under the home page.
-
-        Returns (page_id, created, moved). If an existing page is still nested under
-        Projects's legacy container (such as a blank gallery row), moves it to home_page.
-        """
+    def _resolve_research_page(self, *, create: bool) -> tuple[str | None, bool]:
+        """Find or create 'Paper Reviews', preferring configured research_page ID."""
         if self._research_page is not None:
-            return self._research_page, False, False
+            return self._research_page, False
         if self.target.research_page:
             self._research_page = self.target.research_page
-            return self._research_page, False, False
+            return self._research_page, False
 
         home_id = self.target.home_page
         titles = (RESEARCH_PAGE_TITLE, *RESEARCH_PAGE_LEGACY_TITLES)
         found = self._find_child_page(home_id, *titles)
-        moved = False
         if found is None:
-            legacy_parent, trashed = self._projects_page_info()
+            legacy_parent = self._projects_parent_id()
             if legacy_parent and _norm(legacy_parent) != _norm(home_id):
-                if trashed and not self.dry_run:
-                    self._restore_legacy_parent(legacy_parent)
-                if not self._legacy_parent_unreadable:
-                    try:
-                        found = self._find_child_page(legacy_parent, *titles)
-                    except HTTPResponseError as exc:
-                        self._legacy_parent_unreadable = True
-                        self.report.warnings.append(
-                            f"research: could not inspect legacy parent {legacy_parent} ({exc}); "
-                            f"restore it from Notion Trash if '{RESEARCH_PAGE_TITLE}' is inside it."
-                        )
-                        return None, False, False
-                    if found is not None:
-                        moved = True
-                else:
-                    return None, False, False
+                try:
+                    found = self._find_child_page(legacy_parent, *titles)
+                except HTTPResponseError as exc:
+                    self.report.warnings.append(
+                        f"research: could not inspect parent {legacy_parent} ({exc}); "
+                        "set targets.<env>.research_page in config/notion.yaml."
+                    )
         if found is not None:
             page_id, current_title = found
-            if moved and not self.dry_run:
-                self.notion.move_page(page_id, home_id)
             if current_title != RESEARCH_PAGE_TITLE and not self.dry_run:
                 self.notion.update_page(
                     page_id, properties={"title": {"title": plain_rich_text(RESEARCH_PAGE_TITLE)}}
                 )
             self._research_page = page_id
-            return page_id, False, moved
+            return page_id, False
 
         if not create:
-            return None, False, False
+            return None, False
         if self.dry_run:
-            return None, True, False
+            return None, True
         created = self.notion.create_child_page(
             home_id,
             plain_rich_text(RESEARCH_PAGE_TITLE),
@@ -385,7 +329,7 @@ class Syncer:
         )
         self._research_page = created["id"]
         self._research_pages_cache = {}
-        return self._research_page, True, False
+        return self._research_page, True
 
     def _resolve_resume_page(self, *, create: bool) -> tuple[str | None, bool]:
         """Find or create the 'Resume' child page directly under the home page."""
@@ -489,33 +433,24 @@ class Syncer:
     def _sync_about(self) -> None:
         about = self.content.about
         home = self.target.home_page
-        projects_moved = False
+        uses_projects = any(link.notion_page == "projects" for link in about.links)
+        uses_research = any(link.notion_page == "research" for link in about.links)
+        uses_resume_page = any(link.notion_page == "resume" for link in about.links)
         research_page_id: str | None = None
         research_created = False
-        research_moved = False
-        uses_resume_page = any(link.notion_page == "resume" for link in about.links)
         resume_page_id: str | None = None
         resume_created = False
-        try:
-            if any(link.notion_page == "projects" for link in about.links):
-                projects_moved = self._ensure_projects_under_home()
-            if any(link.notion_page == "research" for link in about.links):
-                research_page_id, research_created, research_moved = self._resolve_research_page(create=True)
-                if research_page_id is None:
-                    if not self.dry_run and self._legacy_parent_unreadable:
-                        raise SyncError(
-                            f"cannot resolve '{RESEARCH_PAGE_TITLE}' while legacy parent "
-                            f"{self._projects_parent} is in trash; restore it from Notion Trash and rerun"
-                        )
-                    research_page_id = _PENDING_RESEARCH_PAGE
-            if uses_resume_page:
-                resume_page_id, resume_created = self._resolve_resume_page(create=True)
-        finally:
-            self._rearchive_legacy_parent()
+        if uses_research:
+            research_page_id, research_created = self._resolve_research_page(create=True)
+            if research_page_id is None:
+                research_page_id = _PENDING_RESEARCH_PAGE
+        if uses_resume_page:
+            resume_page_id, resume_created = self._resolve_resume_page(create=True)
         custom_names = [n for link in about.links if (n := custom_emoji_name(link.icon))]
         custom_emojis = self._resolve_custom_emojis(custom_names)
+        home_children = self.notion.children(home)
         pre: list[dict] = []
-        for block in self.notion.children(home):
+        for block in home_children:
             if block.get("type") in ABOUT_STOP_TYPES:
                 break
             pre.append(block)
@@ -548,16 +483,13 @@ class Syncer:
         ]
         if resume_created:
             details.insert(0, f"create '{RESUME_PAGE_TITLE}' page")
-        if research_moved:
-            details.insert(0, f"move '{RESEARCH_PAGE_TITLE}' page under home page")
         if research_created:
             details.insert(0, f"create '{RESEARCH_PAGE_TITLE}' page")
-        if projects_moved:
-            details.insert(0, "move 'Projects' page under home page")
         if deletes:
             details.append(f"remove {len(deletes)} block(s)")
         if creates:
             details.append(f"add {len(creates)} block(s)")
+        unused_resume_pages: list[str] = []
         if uses_resume_page:
             upload, old_files, rename = None, files, False
             if old_files:
@@ -573,6 +505,12 @@ class Syncer:
                 details.append(f"remove {len(old_files)} file(s)")
             if rename:
                 details.append(f"rename resume: {_file_name(kept) or '(no name)'} → {RESUME_LABEL}")
+            for block in home_children:
+                if block.get("type") == "child_page":
+                    title = ((block.get("child_page") or {}).get("title") or "").strip()
+                    if title.casefold() == RESUME_PAGE_TITLE.casefold():
+                        unused_resume_pages.append(block["id"])
+                        details.append(f"archive unused '{RESUME_PAGE_TITLE}' page")
         if not self.dry_run:
             last_id = pre[n - 1]["id"] if n else None
             for block, (btype, rich) in updates:
@@ -597,6 +535,12 @@ class Syncer:
                 self.notion.update_block(kept["id"], {"file": {"name": RESUME_LABEL}})
             for block in old_files:
                 self.notion.delete_block(block["id"])
+            for page_id in unused_resume_pages:
+                self.notion.archive_page(page_id)
+        if uses_projects:
+            self._ensure_home_backlink(self.target.projects_page, "Projects", details)
+        if uses_research and research_page_id and research_page_id != _PENDING_RESEARCH_PAGE:
+            self._ensure_home_backlink(research_page_id, RESEARCH_PAGE_TITLE, details)
         self.report.add("about", "update" if details else "unchanged", details)
 
     def _resume_plan(self, files: list[dict]) -> tuple[Path | None, list[dict]]:
@@ -736,13 +680,8 @@ class Syncer:
 
     def _upsert_research(self, r: ResearchPaper) -> None:
         entity = f"research:{r.key}"
-        research_page_id, created_parent, _ = self._resolve_research_page(create=True)
+        research_page_id, created_parent = self._resolve_research_page(create=True)
         if research_page_id is None:
-            if not self.dry_run and self._legacy_parent_unreadable:
-                raise SyncError(
-                    f"cannot resolve '{RESEARCH_PAGE_TITLE}' while legacy parent "
-                    f"{self._projects_parent} is in trash; restore it from Notion Trash and rerun"
-                )
             details = [f"create '{RESEARCH_PAGE_TITLE}' page", f"new paper '{r.title}'"]
             self.report.add(entity, "create", details)
             return
@@ -775,7 +714,7 @@ class Syncer:
 
     def _archive_research(self, r: ResearchPaper) -> None:
         entity = f"research:{r.key}"
-        research_page_id, _, _ = self._resolve_research_page(create=False)
+        research_page_id, _ = self._resolve_research_page(create=False)
         if research_page_id is None:
             self.report.warnings.append(
                 f"{entity}: removed from the repo but no '{RESEARCH_PAGE_TITLE}' page exists; nothing to archive."
@@ -794,7 +733,7 @@ class Syncer:
         self.report.add(entity, "archive", [f"archive paper '{r.title}'"])
 
     def _warn_unmanaged_research(self) -> None:
-        research_page_id, _, _ = self._resolve_research_page(create=False)
+        research_page_id, _ = self._resolve_research_page(create=False)
         if research_page_id is None:
             return
         known = {r.title for r in self.content.research.values()}
