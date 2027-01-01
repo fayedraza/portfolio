@@ -10,7 +10,8 @@ This folder holds templates to copy from. **The validator never reads
 | Template | Copy to | Becomes in Notion |
 |---|---|---|
 | `about.md` | `content/about.md` (one file) | The "About me" heading, paragraphs and links line on the home page |
-| `project.md` | `content/projects/<key>.md` (one per project) | Frontmatter: a "My projects" gallery row. Body: the write-up page under "Projects" |
+| `project.md` | `content/projects/<key>.md` (one per project) | Frontmatter: a "My projects" gallery row. Body: the write-up, shown when you open the card |
+| `research.md` | `content/research/<key>.md` (one per paper) | A child page under the "Research Papers" page with its metadata header and notes |
 | `career.yaml` | entries go in `content/career.yaml` | "Career Timeline" rows |
 
 ## Rules the validator enforces
@@ -33,7 +34,7 @@ described for editors in `schema/content.schema.json`; option values come from
 - **No unknown fields.** A misspelled field such as `sumary:` fails validation
   instead of being silently ignored.
 - **Optional fields.** Leaving out `front_image` or `icon` keeps whatever Notion
-  has. `writeup_title` defaults to `name`.
+  has.
 
 ## Write-up bodies
 
@@ -57,7 +58,8 @@ re-running it never duplicates content.
 Images and blocks the repo can't express:
 - **New image:** commit it to the repo and reference it by its raw GitHub URL,
   on its own line:
-  `![caption](https://raw.githubusercontent.com/<user>/<repo>/main/<path>.png)`
+  `![caption](https://raw.githubusercontent.com/<user>/<repo>/main/<path>.png)`.
+  The caption can include a link, for example to credit a photo
 - **Protected automatically:** images uploaded to Notion, sub-pages, inline
   databases, callouts, toggles, columns and anything else the converter can't
   produce are never deleted or rewritten. They stay where they are in Notion.
@@ -65,14 +67,15 @@ Images and blocks the repo can't express:
   differ between the staging and production copies, so use it only as an extra;
   `sync/bootstrap.py` writes these markers as reminders of where kept blocks sit.
 
-`manage_subpages: false` (the default) means sub-pages inside a write-up, such
-as "Claude Wrapper in Detail: Results and Lessons", are left for hand editing.
+**Pages inside a write-up.** Set `manage_subpages: true` in the project's file, then
+add `content/projects/<key>/<name>.md` with a `title:` that matches the page's
+exact title in Notion. A page that doesn't exist yet is created. Pages without a
+file, and every page when it is `false` (the default), are left for hand editing.
 
 ## Deleting
 
-Deleting `content/projects/<key>.md`, or removing an entry from `career.yaml`,
-archives the matching Notion row. For a project, its write-up page is archived
-too, **including any hand-edited sub-pages inside it**. In production this
+Deleting `content/projects/<key>.md`, `content/research/<key>.md`, or removing an entry from `career.yaml`,
+archives the matching Notion row or paper page. For a project, that includes its write-up, **including any hand-edited sub-pages inside it**. In production this
 happens only after approval, and archived pages can be restored from Notion's
 trash for 30 days. A run that would archive more than 3 rows, or every row of a
 database, stops unless it is started with `--allow-mass-archive`.

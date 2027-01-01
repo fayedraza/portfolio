@@ -2,12 +2,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/fayedraza/portfolio-content/schema/content.schema.json",
   "title": "Portfolio content",
-  "description": "Structural schema for the files in content/. Validate content/about.md frontmatter against #/$defs/about, each content/projects/*.md frontmatter against #/$defs/project, and content/career.yaml against #/$defs/career. Select and multi-select option values (status, language, topics, type) are intentionally free strings here; the validator checks them against `allowed` in config/notion.yaml so the options live in one place. Cross-field rules the validator must also enforce: project key == file name; career keys unique; dates.end >= dates.start; about.md body has at least one non-empty paragraph; project body is non-empty.",
+  "description": "Structural schema for the files in content/. Validate content/about.md frontmatter against #/$defs/about, each content/projects/*.md frontmatter against #/$defs/project, each content/research/*.md frontmatter against #/$defs/researchPaper, and content/career.yaml against #/$defs/career. Select and multi-select option values (status, language, topics, type) are intentionally free strings here; the validator checks them against `allowed` in config/notion.yaml so the options live in one place. Cross-field rules the validator must also enforce: project and research key == file name; research titles unique; career keys unique; dates.end >= dates.start; about.md body has at least one non-empty paragraph; project body is non-empty.",
   "$defs": {
     "isoDate": {
       "type": "string",
       "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
       "description": "ISO date as a quoted string, e.g. \"2026-09-07\"."
+    },
+    "paperDate": {
+      "type": "string",
+      "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$",
+      "description": "Year, year-month, or ISO date as a quoted string, e.g. \"2024\", \"2024-12\", or \"2024-12-01\"."
     },
     "key": {
       "type": "string",
@@ -49,8 +54,8 @@
         "url": { "$ref": "#/$defs/httpsUrl" },
         "notion_page": {
           "type": "string",
-          "enum": ["projects"],
-          "description": "Name of a page in the current target's config, rendered as a page mention."
+          "enum": ["projects", "research"],
+          "description": "Name of a page in the current target's config (or auto-created Research Papers page), rendered as a page mention."
         }
       },
       "oneOf": [
@@ -68,6 +73,11 @@
         "links": {
           "type": "array",
           "items": { "$ref": "#/$defs/link" }
+        },
+        "resume": {
+          "type": "string",
+          "pattern": "^content/resume/[^/]+\\.[pP][dD][fF]$",
+          "description": "A PDF shown as a downloadable file under the links."
         }
       }
     },
@@ -104,8 +114,41 @@
           "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?$"
         },
         "front_image": { "$ref": "#/$defs/httpsUrl" },
-        "writeup_title": { "$ref": "#/$defs/nonEmptyText" },
         "manage_subpages": { "type": "boolean", "default": false }
+      }
+    },
+    "researchPaper": {
+      "title": "content/research/<key>.md frontmatter",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "title"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "title": { "$ref": "#/$defs/nonEmptyText" },
+        "icon": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "A single emoji."
+        },
+        "authors": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/nonEmptyText" }
+        },
+        "venue": { "$ref": "#/$defs/nonEmptyText" },
+        "date": { "$ref": "#/$defs/paperDate" },
+        "summary": {
+          "allOf": [{ "$ref": "#/$defs/nonEmptyText" }],
+          "maxLength": 300,
+          "description": "One-sentence takeaway shown at the top of the paper page."
+        },
+        "url": { "$ref": "#/$defs/httpsUrl" },
+        "code": { "$ref": "#/$defs/httpsUrl" },
+        "topics": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/nonEmptyText" }
+        }
       }
     },
     "careerEntry": {
