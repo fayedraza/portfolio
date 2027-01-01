@@ -101,7 +101,7 @@ Start from the templates. The full rules are in [templates/README.md](templates/
 | Update the resume | Replace the PDF in `content/resume/`, keeping its name. The Resume link on the page opens it on GitHub, so merging to `main` updates it everywhere, including the live page. It includes my phone number on purpose |
 | Add a project | Copy `templates/project.md` to `content/projects/<key>.md`, where `<key>` matches the `key:` field |
 | Edit a project | Edit its frontmatter (gallery card) or its body (the write-up inside the card) |
-| Edit the Claude Wrapper details page | Edit `content/projects/claude-wrapper/details.md` |
+| Edit the AI Agent Wrapper details page | Edit `content/projects/ai-agent/details.md` |
 | Remove a project | Delete its file. After approval, the card, its write-up and any pages inside it are archived |
 | Add or edit a research paper | Copy `templates/research.md` to `content/research/<key>.md`, where `<key>` matches `key:`. The "Research Papers" page is created automatically on first sync |
 | Remove a research paper | Delete its file. Its child page under "Research Papers" is archived |
@@ -123,7 +123,7 @@ Rules that matter:
     `<!-- notion:keep <block-id> -->` on its own line where the image belongs.
 - **Pages inside a write-up** are synced from `content/projects/<key>/*.md` when the
   project has `manage_subpages: true`. One example is
-  `content/projects/claude-wrapper/details.md`. Pages without a file stay hand-edited.
+  `content/projects/ai-agent/details.md`. Pages without a file stay hand-edited.
 - **Never edit the formula columns** "Bar start" and "Bar end". The sync never writes them.
 - **Edits made directly in Notion are overwritten** by the next sync of that entity.
   If you changed something in Notion and want to keep it, copy it into the repo first.

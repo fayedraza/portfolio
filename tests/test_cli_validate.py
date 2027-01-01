@@ -15,7 +15,7 @@ from portfolio_sync import cli
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTENT = ROOT / "content"
-EXPECTED_PROJECTS = ["claude-wrapper", "authentication-service", "movie-idea-generator-agent"]
+EXPECTED_PROJECTS = ["ai-agent", "authentication-service", "movie-idea-generator-agent"]
 
 
 def _project_files() -> list[Path]:
@@ -90,8 +90,8 @@ def _copy_repo(tmp_path: Path) -> Path:
 
 def test_validate_rejects_key_not_matching_file_name(tmp_path, capsys):
     repo = _copy_repo(tmp_path)
-    src = repo / "content" / "projects" / "claude-wrapper.md"
-    src.rename(src.with_name("claude-wrapper-renamed.md"))
+    src = repo / "content" / "projects" / "ai-agent.md"
+    src.rename(src.with_name("ai-agent-renamed.md"))
     code = cli.main(["--repo", str(repo), "validate"])
     _, err = capsys.readouterr()
     assert code == 1

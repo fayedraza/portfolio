@@ -116,7 +116,7 @@ Now that AI Agent Wrapper supports **all models**, a fixed formula breaks down e
 ## What's next
 
 - **Take a heavier look at regression models for multi-model estimates.** Supporting all models means each provider uses tokens differently and prices them differently. Collecting runs across providers and training a model-aware regression model is essential for accurate token, cost and time predictions.
-- **Support smaller updates cleanly.** Full task decomposition and **BMad** are great starting points for new projects and major features, but they add unnecessary overhead when you only want a quick fix or small change. Adding a dedicated, lighter-weight flow for smaller updates is a key next feature.
+- **Refine the Agentic vs. Regular Chat workflow.** Adding **Agentic Chat** and **Regular Chat** modes gave smaller updates and quick questions a dedicated, lightweight path without the overhead of full task decomposition or **BMad** planning; next is making it effortless to hand off a chat session into a multi-agent run when a quick fix grows larger.
 - **Benchmark more runs across models and frameworks.** Every run in the tables above used Claude Opus 5.5; next is gathering real run data across other providers and BMad spec-first runs to see where cost and quality diverge.
 - **Make the choice of tools more dependable,** by doing more runs on different kinds of projects to see what works and what doesn't:
   - **Trusted servers first.** The app already offers only companies' official MCP servers. I want to check that it reliably picks the best one for the task.
