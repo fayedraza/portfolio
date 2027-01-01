@@ -9,6 +9,10 @@ links:
   notion_page: research
 - label: Resume
   url: https://github.com/fayedraza/portfolio/blob/main/content/resume/Fayed_Raza_Resume.pdf
+- label: LinkedIn
+  url: https://www.linkedin.com/in/fayed-raza
+- label: Email
+  url: mailto:fayed.raza@outlook.com
 ---
 I'm a software engineer at Capital One, where I build and ship real-time fraud detection systems for business clients. That includes streaming apps in Apache Flink, PySpark applications and the cloud infrastructure they run on. I use AI-assisted workflows to move quickly from spec to production.
 
