@@ -195,6 +195,9 @@ class Exporter:
                 if text.strip():
                     paragraphs.append(text.strip())
                 continue
+            if btype == "bulleted_list_item" and not block.get("has_children"):
+                paragraphs.append("- " + self.rich_md(runs, "about").strip())
+                continue
             self.warn(f"about: '{btype}' block above the databases was skipped; the sync would remove it")
         if any("](notion:" in p for p in paragraphs):
             self.warn("about: page mentions inside paragraphs are not supported there; edit them in about.md")
@@ -234,18 +237,15 @@ class Exporter:
             )
             key = unique(slugify(base), used)
 
-            writeup_id = None
-            for block in self.notion.children(row["id"]):
-                for run in (block.get(block.get("type")) or {}).get("rich_text") or []:
-                    writeup_id = writeup_id or mentioned_page_id(run)
-            title, icon, body = name, page_emoji(row), ""
-            if writeup_id:
-                page = self.notion.retrieve_page(writeup_id)
-                title = to_plain(((page.get("properties") or {}).get("title") or {}).get("title")) or name
-                icon = icon or page_emoji(page)
-                body = self.blocks_md(writeup_id, f"project {key}")
-            else:
-                self.warn(f"project '{name}': no write-up mention in the row; body left empty")
+            # Older cards only link to a separate write-up page.
+            source, blocks = row["id"], self.notion.children(row["id"])
+            if len(blocks) == 1 and blocks[0].get("type") == "paragraph":
+                runs = blocks[0]["paragraph"].get("rich_text") or []
+                if to_plain(runs).startswith("Full write-up:"):
+                    source = next((i for i in map(mentioned_page_id, runs) if i), source)
+            icon, body = page_emoji(row), self.blocks_md(source, f"project {key}")
+            if not body.strip():
+                self.warn(f"project '{name}': its page is empty")
 
             start, end = plain.get(DATES) or (None, None)
             meta: dict = {"key": key, "name": name}
@@ -264,7 +264,6 @@ class Exporter:
             image = self.front_image(row, name)
             if image:
                 meta["front_image"] = image
-            meta["writeup_title"] = title
             meta["manage_subpages"] = False
             out[key] = "---\n" + dump(meta) + "---\n" + body + "\n"
         return out

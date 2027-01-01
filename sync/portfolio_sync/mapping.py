@@ -5,14 +5,13 @@ from typing import Any
 from urllib.parse import urlparse
 
 from .config import Target
-from .content import About, CareerEntry, Project
+from .content import About, CareerEntry, Project, ResearchPaper
 from .richtext import inline_rich_text, page_mention, plain_rich_text, text_runs
 
 # Property names as they exist in Notion today (see the researcher's map).
 NAME, SUMMARY, STATUS, DATES = "Name", "Summary", "Status", "Dates"
 LANGUAGE, TOPIC, GITHUB, FRONT_IMAGE, KEY = "Language", "Topic", "GitHub", "Front image", "Key"
 ORGANIZATION, TYPE, PERIOD, CURRENT, HIGHLIGHTS = "Organization", "Type", "Period", "Current", "Highlights"
-ROW_BODY_PREFIX = "Full write-up: "
 
 
 def emoji_icon(icon: str | None) -> dict | None:
@@ -145,18 +144,20 @@ def field_diff(current: dict[str, Any], desired: dict[str, Any]) -> list[str]:
     return details
 
 
-def row_body_blocks(writeup_page_id: str) -> list[dict]:
-    rich = text_runs(ROW_BODY_PREFIX) + [page_mention(writeup_page_id)]
-    return [block_payload("paragraph", rich)]
-
-
 def block_payload(block_type: str, rich: list[dict]) -> dict:
     return {"object": "block", "type": block_type, block_type: {"rich_text": rich}}
 
 
-def about_blocks(about: About, target: Target) -> list[tuple[str, list[dict]]]:
+def about_blocks(
+    about: About, target: Target, *, research_page: str | None = None
+) -> list[tuple[str, list[dict]]]:
     blocks: list[tuple[str, list[dict]]] = [("heading_2", inline_rich_text(about.heading))]
-    blocks += [("paragraph", inline_rich_text(p)) for p in about.paragraphs]
+    for p in about.paragraphs:
+        is_bullet = p.startswith("- ")
+        blocks.append((
+            "bulleted_list_item" if is_bullet else "paragraph",
+            inline_rich_text(p[2:].strip() if is_bullet else p),
+        ))
     if about.links:
         rich: list[dict] = []
         for i, link in enumerate(about.links):
@@ -165,7 +166,47 @@ def about_blocks(about: About, target: Target) -> list[tuple[str, list[dict]]]:
             if link.url:
                 rich += text_runs(link.label, link=link.url)
             else:
-                page = target.projects_page if link.notion_page == "projects" else target.home_page
+                if link.notion_page == "projects":
+                    page = target.projects_page
+                elif link.notion_page == "research":
+                    page = research_page or target.research_page
+                else:
+                    page = target.home_page
                 rich.append(page_mention(page))
         blocks.append(("paragraph", rich))
     return blocks
+
+
+def research_markdown(paper: ResearchPaper) -> str:
+    """Render a research paper's frontmatter metadata and body into deterministic Markdown."""
+    header: list[str] = []
+    if paper.authors:
+        header.append(f"**Authors:** {', '.join(paper.authors)}")
+    meta_parts: list[str] = []
+    if paper.venue:
+        meta_parts.append(f"**Venue:** {paper.venue}")
+    if paper.date:
+        meta_parts.append(f"**Date:** {paper.date}")
+    if meta_parts:
+        header.append(" · ".join(meta_parts))
+    if paper.topics:
+        header.append(f"**Topics:** {', '.join(paper.topics)}")
+    links: list[str] = []
+    if paper.url:
+        links.append(f"[Paper]({paper.url})")
+    if paper.code:
+        links.append(f"[Code]({paper.code})")
+    if links:
+        header.append(f"**Links:** {' · '.join(links)}")
+
+    sections: list[str] = []
+    if header:
+        sections.append("\n\n".join(header))
+    if paper.summary:
+        sections.append(f"> {paper.summary}")
+    body = paper.body.strip()
+    if sections and body:
+        return "\n\n".join(sections) + "\n\n---\n\n" + body
+    if sections:
+        return "\n\n".join(sections)
+    return body

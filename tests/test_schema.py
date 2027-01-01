@@ -35,6 +35,10 @@ def test_project_template_is_valid():
     assert errors_for("project", frontmatter("templates/project.md")) == []
 
 
+def test_research_template_is_valid():
+    assert errors_for("researchPaper", frontmatter("templates/research.md")) == []
+
+
 def test_about_template_is_valid():
     assert errors_for("about", frontmatter("templates/about.md")) == []
 

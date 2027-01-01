@@ -10,19 +10,19 @@ icons are still synced and the run warns that bodies were skipped.
 from __future__ import annotations
 
 import importlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Any, Callable
 
 from .changes import ChangeSet
 from .config import Settings, Target
-from .content import CareerEntry, Content, Project
+from .content import CareerEntry, Content, Project, ResearchPaper
 from .mapping import (
     GITHUB,
     KEY,
     NAME,
     ORGANIZATION,
     PERIOD,
-    ROW_BODY_PREFIX,
     about_blocks,
     block_payload,
     career_plain,
@@ -33,14 +33,19 @@ from .mapping import (
     page_plain,
     project_plain,
     project_properties,
-    row_body_blocks,
+    research_markdown,
 )
 from .notion_api import Notion
 from .report import Report
-from .richtext import mentioned_page_id, plain_rich_text, signature, to_plain
+from .richtext import mentioned_page_id, page_mention, plain_rich_text, signature, to_plain
 
 ABOUT_STOP_TYPES = {"child_database", "child_page"}
 MASS_ARCHIVE_LIMIT = 3
+LINKED_WRITEUP_PREFIX = "Full write-up:"
+RESUME_LABEL = "Resume"  # shown on the page instead of the file name
+RESEARCH_PAGE_TITLE = "Research Papers"
+RESEARCH_PAGE_ICON = "📄"
+_PENDING_RESEARCH_PAGE = "new-research-page"
 
 
 class SyncError(Exception):
@@ -100,7 +105,9 @@ class Syncer:
         self.report: Report | None = None
         self._gallery: RowIndex | None = None
         self._career: RowIndex | None = None
-        self._writeup_pages: dict[str, str] | None = None
+        self._project_links: dict[str, str] | None = None
+        self._research_page: str | None = None
+        self._research_pages_cache: dict[str, str] | None = None
 
     # ------------------------------------------------------------------ run
     def run(self, cs: ChangeSet, report: Report) -> None:
@@ -117,6 +124,10 @@ class Syncer:
             self._guard(f"project:{p.key}", lambda p=p: self._upsert_project(p))
         for p in cs.removed_projects:
             self._guard(f"project:{p.key}", lambda p=p: self._archive_project_key(p.key))
+        for r in cs.research:
+            self._guard(f"research:{r.key}", lambda r=r: self._upsert_research(r))
+        for r in cs.removed_research:
+            self._guard(f"research:{r.key}", lambda r=r: self._archive_research(r))
         for c in cs.career:
             self._guard(f"career:{c.key}", lambda c=c: self._upsert_career(c))
         for c in cs.removed_career:
@@ -124,6 +135,8 @@ class Syncer:
         if cs.full:
             self._guard("gallery", self._archive_orphan_projects)
             self._guard("career", self._archive_orphan_career)
+            if self._research_page is not None or self.content.research:
+                self._guard("research", self._warn_unmanaged_research)
             for name, index in (("gallery", self._gallery), ("career", self._career)):
                 for page in (index.unkeyed if index else []):
                     report.warnings.append(
@@ -135,8 +148,10 @@ class Syncer:
         """Refuse the whole run (before any write) if it would archive too much."""
         projects = {p.key for p in cs.removed_projects}
         career = {c.key for c in cs.removed_career}
+        research = {r.title for r in cs.removed_research}
         gallery_keys: set[str] = set()
         career_keys: set[str] = set()
+        research_titles: set[str] = set()
         if projects or cs.full:
             gallery_keys = set(self._gallery_rows().by_key)
             if cs.full:
@@ -147,8 +162,13 @@ class Syncer:
             if cs.full:
                 career |= career_keys - set(self.content.career)
             career &= career_keys
+        if research:
+            research_page_id, _ = self._resolve_research_page(create=False)
+            if research_page_id:
+                research_titles = set(self._research_pages(research_page_id))
+            research &= research_titles
         problems = []
-        total = len(projects) + len(career)
+        total = len(projects) + len(career) + len(research)
         if total > MASS_ARCHIVE_LIMIT:
             problems.append(f"it would archive {total} rows (limit {MASS_ARCHIVE_LIMIT})")
         for label, doomed, keys in (("gallery", projects, gallery_keys), ("career", career, career_keys)):
@@ -200,25 +220,95 @@ class Syncer:
             self._career = self._load_rows(self.target.career_data_source, "career")
         return self._career
 
-    def _child_pages(self) -> dict[str, str]:
-        if self._writeup_pages is None:
-            self._writeup_pages = {}
+    def _listed_projects(self) -> dict[str, str]:
+        """Project rows linked from the Projects page, as {row id: block id}."""
+        if self._project_links is None:
+            self._project_links = {}
             for block in self.notion.children(self.target.projects_page):
-                if block.get("type") == "child_page":
-                    title = (block.get("child_page") or {}).get("title", "")
-                    self._writeup_pages.setdefault(title.strip(), block["id"])
-        return self._writeup_pages
+                for run in (block.get(block.get("type")) or {}).get("rich_text") or []:
+                    page_id = mentioned_page_id(run)
+                    if page_id:
+                        self._project_links.setdefault(_norm(page_id), block["id"])
+        return self._project_links
+
+    def _list_project(self, row_id: str, details: list[str]) -> None:
+        if _norm(row_id) in self._listed_projects():
+            return
+        details.append("add a link on the Projects page")
+        if not self.dry_run:
+            link = block_payload("bulleted_list_item", [page_mention(row_id)])
+            created = self.notion.append_children(self.target.projects_page, [link])
+            self._project_links[_norm(row_id)] = created[0]["id"] if created else ""
+
+    def _find_child_page(self, parent_id: str, title: str) -> str | None:
+        want = title.strip().casefold()
+        for block in self.notion.children(parent_id):
+            if block.get("type") == "child_page":
+                got = ((block.get("child_page") or {}).get("title") or "").strip().casefold()
+                if got == want:
+                    return block["id"]
+        return None
+
+    def _resolve_research_page(self, *, create: bool) -> tuple[str | None, bool]:
+        """Find or create the 'Research Papers' page, placing it alongside Projects."""
+        if self._research_page is not None:
+            return self._research_page, False
+        if self.target.research_page:
+            self._research_page = self.target.research_page
+            return self._research_page, False
+
+        container_id = self.target.home_page
+        proj = self.notion.retrieve_page(self.target.projects_page)
+        parent = proj.get("parent") or {}
+        if parent.get("type") == "page_id" and parent.get("page_id"):
+            container_id = parent["page_id"]
+
+        found = self._find_child_page(container_id, RESEARCH_PAGE_TITLE)
+        if found is None and _norm(container_id) != _norm(self.target.home_page):
+            found = self._find_child_page(self.target.home_page, RESEARCH_PAGE_TITLE)
+        if found is not None:
+            self._research_page = found
+            return found, False
+
+        if not create:
+            return None, False
+        if self.dry_run:
+            return None, True
+        created = self.notion.create_child_page(
+            container_id, plain_rich_text(RESEARCH_PAGE_TITLE), icon=emoji_icon(RESEARCH_PAGE_ICON)
+        )
+        self._research_page = created["id"]
+        self._research_pages_cache = {}
+        return self._research_page, True
+
+    def _research_pages(self, research_page_id: str) -> dict[str, str]:
+        """Child pages under 'Research Papers', as {title: page id}."""
+        if self._research_pages_cache is None:
+            self._research_pages_cache = {
+                ((b.get("child_page") or {}).get("title") or "").strip(): b["id"]
+                for b in self.notion.children(research_page_id)
+                if b.get("type") == "child_page"
+            }
+        return self._research_pages_cache
 
     # --------------------------------------------------------------- about
     def _sync_about(self) -> None:
         about = self.content.about
         home = self.target.home_page
+        research_page_id: str | None = None
+        research_created = False
+        if any(link.notion_page == "research" for link in about.links):
+            research_page_id, research_created = self._resolve_research_page(create=True)
+            if research_page_id is None:
+                research_page_id = _PENDING_RESEARCH_PAGE
         pre: list[dict] = []
         for block in self.notion.children(home):
             if block.get("type") in ABOUT_STOP_TYPES:
                 break
             pre.append(block)
-        desired = about_blocks(about, self.target)
+        files = [b for b in pre if b.get("type") == "file"]
+        pre = [b for b in pre if b.get("type") != "file"]
+        desired = about_blocks(about, self.target, research_page=research_page_id)
 
         def rich_of(block: dict) -> list[dict]:
             return (block.get(block.get("type"), {}) or {}).get("rich_text", [])
@@ -237,57 +327,73 @@ class Syncer:
             f"{btype} {pre.index(block) + 1}: '{_short(to_plain(rich_of(block)))}' → '{_short(to_plain(rich))}'"
             for block, (btype, rich) in updates
         ]
+        if research_created:
+            details.insert(0, f"create '{RESEARCH_PAGE_TITLE}' page")
         if deletes:
             details.append(f"remove {len(deletes)} block(s)")
         if creates:
             details.append(f"add {len(creates)} block(s)")
+        upload, old_files = self._resume_plan(files)
+        kept = next((b for b in files if b not in old_files), None)
+        rename = kept is not None and not _has_resume_label(kept)
+        if upload:
+            details.append(f"{'replace' if old_files else 'add'} resume: {upload.name}")
+        elif old_files:
+            details.append(f"remove {len(old_files)} file(s)")
+        if rename:
+            details.append(f"rename resume: {_file_name(kept) or '(no name)'} → {RESUME_LABEL}")
         if not self.dry_run:
+            last_id = pre[n - 1]["id"] if n else None
             for block, (btype, rich) in updates:
                 self.notion.update_block(block["id"], {btype: {"rich_text": rich}})
             for block in deletes:
                 self.notion.delete_block(block["id"])
             if creates:
-                self.notion.append_children(
-                    home, [block_payload(t, r) for t, r in creates], after=pre[n - 1]["id"]
+                created = self.notion.append_children(
+                    home, [block_payload(t, r) for t, r in creates], after=last_id
                 )
+                last_id = created[-1]["id"] if created else last_id
+            if upload:  # add the new file before removing the old one
+                file = {
+                    "type": "file_upload",
+                    "file_upload": {"id": self.notion.upload_pdf(upload)},
+                    "name": RESUME_LABEL,
+                }
+                self.notion.append_children(
+                    home, [{"object": "block", "type": "file", "file": file}], after=last_id
+                )
+            if rename:
+                self.notion.update_block(kept["id"], {"file": {"name": RESUME_LABEL}})
+            for block in old_files:
+                self.notion.delete_block(block["id"])
         self.report.add("about", "update" if details else "unchanged", details)
 
+    def _resume_plan(self, files: list[dict]) -> tuple[Path | None, list[dict]]:
+        """The PDF to upload (None when Notion already has it) and the file blocks to remove."""
+        resume = self.content.about.resume
+        if not resume:
+            return None, files
+        path = self.settings.repo_root / resume
+        for block in files:
+            hosted = (block.get("file") or {}).get("file") or {}
+            if hosted.get("url") and self.notion.download(hosted["url"]) == path.read_bytes():
+                return None, [b for b in files if b is not block]
+        return path, files
+
     # ------------------------------------------------------------ projects
-    def _row_writeup(self, row_id: str) -> tuple[str | None, bool]:
-        """Return (write-up page id from the row body, whether the body is exactly the standard line)."""
+    def _linked_writeup(self, row_id: str) -> str | None:
+        """The separate write-up page of a card that only says 'Full write-up: <mention>'.
+
+        That was the layout before cards held their own write-up. Such a card keeps
+        working, but the write-up is synced to the page it links to.
+        """
         blocks = self.notion.children(row_id)
-        found = None
-        for block in blocks:
-            for run in (block.get(block.get("type"), {}) or {}).get("rich_text", []):
-                found = found or mentioned_page_id(run)
-        standard = (
-            len(blocks) == 1
-            and blocks[0].get("type") == "paragraph"
-            and to_plain(blocks[0]["paragraph"].get("rich_text")).startswith(ROW_BODY_PREFIX.strip())
-            and found is not None
-        )
-        return found, standard
-
-    def _create_writeup(self, p: Project) -> str:
-        page = self.notion.create_child_page(
-            self.target.projects_page, plain_rich_text(p.writeup_title), icon=emoji_icon(p.icon)
-        )
-        self._child_pages()[p.writeup_title] = page["id"]
-        return page["id"]
-
-    def _sync_writeup_meta(self, p: Project, page_id: str, details: list[str]) -> None:
-        page = self.notion.retrieve_page(page_id)
-        title_prop = (page.get("properties") or {}).get("title") or {}
-        title = to_plain(title_prop.get("title"))
-        changes: dict[str, Any] = {}
-        if title != p.writeup_title:
-            details.append(f"write-up title: {_short(title)} → {_short(p.writeup_title)}")
-            changes["properties"] = {"title": {"title": plain_rich_text(p.writeup_title)}}
-        if p.icon and not _same_icon(page_emoji(page), p.icon):
-            details.append(f"write-up icon: {page_emoji(page) or '(none)'} → {p.icon}")
-            changes["icon"] = emoji_icon(p.icon)
-        if changes and not self.dry_run:
-            self.notion.update_page(page_id, **changes)
+        if len(blocks) != 1 or blocks[0].get("type") != "paragraph":
+            return None
+        runs = blocks[0]["paragraph"].get("rich_text") or []
+        if not to_plain(runs).startswith(LINKED_WRITEUP_PREFIX):
+            return None
+        return next((page_id for page_id in map(mentioned_page_id, runs) if page_id), None)
 
     def _sync_writeup_body(self, p: Project, page_id: str, details: list[str]) -> None:
         if not self.writeup_hook:
@@ -297,6 +403,25 @@ class Syncer:
         )
         if summary:
             details.append(f"write-up: {summary}")
+        if not p.subpages:
+            return
+        pages = {
+            (b.get("child_page") or {}).get("title", "").strip(): b["id"]
+            for b in self.notion.children(page_id) if b.get("type") == "child_page"
+        }
+        for sub in p.subpages:
+            sub_id = pages.get(sub.title)
+            if sub_id is None:
+                details.append(f"new sub-page '{_short(sub.title)}'")
+                if self.dry_run:
+                    continue
+                sub_id = self.notion.create_child_page(page_id, plain_rich_text(sub.title))["id"]
+            summary = self.writeup_hook(
+                settings=self.settings, target=self.target, project=replace(p, body=sub.body),
+                page_id=sub_id, dry_run=self.dry_run,
+            )
+            if summary:
+                details.append(f"sub-page '{_short(sub.title)}': {summary}")
 
     def _upsert_project(self, p: Project) -> None:
         entity = f"project:{p.key}"
@@ -307,20 +432,14 @@ class Syncer:
             row = index.take(lambda plain: _norm_url(plain.get(GITHUB)) == _norm_url(p.github))
             matched = row is not None
         if row is None:
-            writeup_id = self._child_pages().get(p.writeup_title)
-            details = [f"new gallery row '{p.name}'",
-                       f"write-up page '{p.writeup_title}' {'found' if writeup_id else 'will be created'}"]
-            if self.dry_run:
-                self.report.add(entity, "create", details)
-                return
-            writeup_id = writeup_id or self._create_writeup(p)
-            row = self.notion.create_row(
-                self.target.gallery_data_source, project_properties(p),
-                icon=emoji_icon(p.icon), children=row_body_blocks(writeup_id),
-            )
-            index.by_key[p.key] = row
-            self._sync_writeup_meta(p, writeup_id, details)
-            self._sync_writeup_body(p, writeup_id, details)
+            details = [f"new gallery row '{p.name}'"]
+            if not self.dry_run:
+                row = self.notion.create_row(
+                    self.target.gallery_data_source, project_properties(p), icon=emoji_icon(p.icon)
+                )
+                index.by_key[p.key] = row
+                self._sync_writeup_body(p, row["id"], details)
+                self._list_project(row["id"], details)
             self.report.add(entity, "create", details)
             return
 
@@ -330,42 +449,31 @@ class Syncer:
         icon_changed = bool(p.icon) and not _same_icon(page_emoji(row), p.icon)
         if icon_changed:
             details.append(f"icon: {page_emoji(row) or '(none)'} → {p.icon}")
-        props_changed = bool(details)
-        writeup_id, body_ok = self._row_writeup(row["id"])
-        if writeup_id is None:
-            writeup_id = self._child_pages().get(p.writeup_title)
-            body_ok = False
-        if writeup_id is None:
-            details.append("write-up page missing; will be created")
-        if not body_ok:
-            details.append("row body will be set to 'Full write-up: <mention>'")
-
-        if not self.dry_run:
-            if props_changed:
-                self.notion.update_page(row["id"], properties=project_properties(p),
-                                        icon=emoji_icon(p.icon) if icon_changed else None)
-                index.by_key[p.key] = row
-            writeup_id = writeup_id or self._create_writeup(p)
-            if not body_ok:
-                for block in self.notion.children(row["id"]):
-                    self.notion.delete_block(block["id"])
-                self.notion.append_children(row["id"], row_body_blocks(writeup_id))
-        if writeup_id:
-            self._sync_writeup_meta(p, writeup_id, details)
-            self._sync_writeup_body(p, writeup_id, details)
+        if details and not self.dry_run:
+            self.notion.update_page(row["id"], properties=project_properties(p),
+                                    icon=emoji_icon(p.icon) if icon_changed else None)
+            index.by_key[p.key] = row
+        linked = self._linked_writeup(row["id"])
+        self._sync_writeup_body(p, linked or row["id"], details)
+        if not linked:
+            self._list_project(row["id"], details)
         self.report.add(entity, "update" if details else "unchanged", details)
 
-    def _archive_row(self, entity: str, row: dict, *, with_writeup: bool) -> None:
+    def _archive_row(self, entity: str, row: dict, *, project: bool) -> None:
         details = [f"archive row '{page_plain(row).get(NAME)}'"]
-        writeup_id = None
-        if with_writeup:
-            writeup_id, _ = self._row_writeup(row["id"])
-            if writeup_id:
-                details.append("archive its write-up page (and any sub-pages under it)")
+        linked = link_block = None
+        if project:
+            details[0] += " with its write-up (and any pages inside it)"
+            linked = self._linked_writeup(row["id"])
+            link_block = self._listed_projects().get(_norm(row["id"]))
+            if link_block:
+                details.append("remove its link from the Projects page")
         if not self.dry_run:
             self.notion.archive_page(row["id"])
-            if writeup_id:
-                self.notion.archive_page(writeup_id)
+            if linked:
+                self.notion.archive_page(linked)
+            if link_block:
+                self.notion.delete_block(link_block)
         self.report.add(entity, "archive", details)
 
     def _archive_project_key(self, key: str) -> None:
@@ -373,13 +481,92 @@ class Syncer:
         if row is None:
             self.report.warnings.append(f"project:{key}: removed from the repo but no row has that Key; nothing to archive.")
             return
-        self._archive_row(f"project:{key}", row, with_writeup=True)
+        self._archive_row(f"project:{key}", row, project=True)
         self._gallery_rows().by_key.pop(key, None)
 
     def _archive_orphan_projects(self) -> None:
         index = self._gallery_rows()
         for key in [k for k in index.by_key if k not in self.content.projects]:
             self._archive_project_key(key)
+
+    # ------------------------------------------------------------ research
+    def _sync_research_body(self, r: ResearchPaper, page_id: str, details: list[str]) -> None:
+        if not self.writeup_hook:
+            return
+        rendered = research_markdown(r)
+        if not rendered.strip():
+            return
+        summary = self.writeup_hook(
+            settings=self.settings, target=self.target, project=replace(r, body=rendered),
+            page_id=page_id, dry_run=self.dry_run,
+        )
+        if summary:
+            details.append(f"notes: {summary}")
+
+    def _upsert_research(self, r: ResearchPaper) -> None:
+        entity = f"research:{r.key}"
+        research_page_id, created_parent = self._resolve_research_page(create=True)
+        if research_page_id is None:
+            details = [f"create '{RESEARCH_PAGE_TITLE}' page", f"new paper '{r.title}'"]
+            self.report.add(entity, "create", details)
+            return
+
+        pages = self._research_pages(research_page_id)
+        child_id = pages.get(r.title)
+        if child_id is None:
+            details = [f"new paper '{r.title}'"]
+            if created_parent:
+                details.insert(0, f"create '{RESEARCH_PAGE_TITLE}' page")
+            if not self.dry_run:
+                created = self.notion.create_child_page(
+                    research_page_id, plain_rich_text(r.title), icon=emoji_icon(r.icon)
+                )
+                child_id = created["id"]
+                pages[r.title] = child_id
+                self._sync_research_body(r, child_id, details)
+            self.report.add(entity, "create", details)
+            return
+
+        details: list[str] = []
+        if r.icon:
+            existing = self.notion.retrieve_page(child_id)
+            if not _same_icon(page_emoji(existing), r.icon):
+                details.append(f"icon: {page_emoji(existing) or '(none)'} → {r.icon}")
+                if not self.dry_run:
+                    self.notion.update_page(child_id, icon=emoji_icon(r.icon))
+        self._sync_research_body(r, child_id, details)
+        self.report.add(entity, "update" if details else "unchanged", details)
+
+    def _archive_research(self, r: ResearchPaper) -> None:
+        entity = f"research:{r.key}"
+        research_page_id, _ = self._resolve_research_page(create=False)
+        if research_page_id is None:
+            self.report.warnings.append(
+                f"{entity}: removed from the repo but no '{RESEARCH_PAGE_TITLE}' page exists; nothing to archive."
+            )
+            return
+        pages = self._research_pages(research_page_id)
+        child_id = pages.get(r.title)
+        if child_id is None:
+            self.report.warnings.append(
+                f"{entity}: removed from the repo but no page titled '{r.title}' was found; nothing to archive."
+            )
+            return
+        if not self.dry_run:
+            self.notion.archive_page(child_id)
+        pages.pop(r.title, None)
+        self.report.add(entity, "archive", [f"archive paper '{r.title}'"])
+
+    def _warn_unmanaged_research(self) -> None:
+        research_page_id, _ = self._resolve_research_page(create=False)
+        if research_page_id is None:
+            return
+        known = {r.title for r in self.content.research.values()}
+        for title, page_id in self._research_pages(research_page_id).items():
+            if title not in known:
+                self.report.warnings.append(
+                    f"research page '{title}' ({page_id}) is not in content/research/; left alone."
+                )
 
     # -------------------------------------------------------------- career
     def _upsert_career(self, c: CareerEntry) -> None:
@@ -413,13 +600,22 @@ class Syncer:
         if row is None:
             self.report.warnings.append(f"career:{key}: removed from the repo but no row has that Key; nothing to archive.")
             return
-        self._archive_row(f"career:{key}", row, with_writeup=False)
+        self._archive_row(f"career:{key}", row, project=False)
         self._career_rows().by_key.pop(key, None)
 
     def _archive_orphan_career(self) -> None:
         index = self._career_rows()
         for key in [k for k in index.by_key if k not in self.content.career]:
             self._archive_career_key(key)
+
+
+def _file_name(block: dict) -> str:
+    return (block.get("file") or {}).get("name") or ""
+
+
+def _has_resume_label(block: dict) -> bool:
+    # Notion may add the extension to the name it shows.
+    return _file_name(block) in (RESUME_LABEL, f"{RESUME_LABEL}.pdf")
 
 
 def _short(text: str, limit: int = 60) -> str:

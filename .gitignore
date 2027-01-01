@@ -6,6 +6,10 @@
 *.key
 secrets/
 
+# --- Installer backups (copies of hand-made .claude/settings.json or .mcp.json may hold credentials) ---
+*.bak
+*.bak.*
+
 # --- Sync / bootstrap local state ---
 # CI markers live in git tags (notion/staging, notion/production).
 # Local runs record their last commit in .notion-sync/state.json.

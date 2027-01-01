@@ -1,0 +1,142 @@
+# Career Timeline rows, newest first. Keys are permanent match keys:
+# don't change a key unless you mean "a different entry". Renaming name is safe.
+# Keep the en dashes (–) exactly as written.
+
+- key: databricks-data-engineer-associate-2026
+  name: "Databricks Certified Data Engineer Associate"
+  organization: "Databricks"
+  type: Certification
+  period: "May 2026"
+  dates:
+    start: "2026-05-01"
+  current: false
+
+- key: berkeley-masters-data-science
+  name: "Master's in Data Science"
+  organization: "University of California, Berkeley"
+  type: Education
+  period: "Sep 2025 – May 2027 (expected)"
+  dates:
+    start: "2025-09-01"
+    end: "2027-05-31"
+  current: false
+
+- key: aws-ai-practitioner-2024
+  name: "AWS Certified AI Practitioner"
+  organization: "Amazon Web Services"
+  type: Certification
+  period: "Nov 2024"
+  dates:
+    start: "2024-11-01"
+  current: false
+
+- key: aws-machine-learning-specialty-2024
+  name: "AWS Certified Machine Learning – Specialty"
+  organization: "Amazon Web Services"
+  type: Certification
+  period: "Jul 2024"
+  dates:
+    start: "2024-07-01"
+  current: false
+
+- key: capital-one-software-engineer
+  name: "Software Engineer"
+  organization: "Capital One"
+  type: Job
+  period: "Aug 2023 – Present"
+  dates:
+    start: "2023-08-01"
+  current: true
+  highlights: "Builds batch and real-time applications with Java, Python, Go, Apache Flink, Kafka and AWS. Used generative AI to automate writing rules files and unit tests."
+
+- key: aws-solutions-architect-associate-2023
+  name: "AWS Certified Solutions Architect – Associate"
+  organization: "Amazon Web Services"
+  type: Certification
+  period: "Aug 2023"
+  dates:
+    start: "2023-08-01"
+  current: false
+
+- key: aws-developer-associate-2023
+  name: "AWS Certified Developer – Associate"
+  organization: "Amazon Web Services"
+  type: Certification
+  period: "Jun 2023"
+  dates:
+    start: "2023-06-01"
+  current: false
+
+- key: capital-one-software-engineer-intern-2022
+  name: "Software Engineer Intern"
+  organization: "Capital One"
+  type: Job
+  period: "Jun – Aug 2022"
+  dates:
+    start: "2022-06-01"
+    end: "2022-08-31"
+  current: false
+  highlights: "Helped build an app that automates submitting and approving SQL transformations, including a React dashboard and a FastAPI service that cut manual work by 25%."
+
+- key: aws-cloud-practitioner-2022
+  name: "AWS Certified Cloud Practitioner"
+  organization: "Amazon Web Services"
+  type: Certification
+  period: "Jan 2022"
+  dates:
+    start: "2022-01-01"
+  current: false
+
+- key: facebook-abcs-fellow-2021
+  name: "Above & Beyond Computer Science (ABCS) Fellow"
+  organization: "Facebook"
+  type: Milestone
+  period: "Aug – Oct 2021"
+  dates:
+    start: "2021-08-01"
+    end: "2021-10-31"
+  current: false
+  highlights: "Selected for a program where Facebook engineers teach data structures and algorithms."
+
+- key: vanguard-software-engineer-intern-2021
+  name: "Software Engineer Intern"
+  organization: "Vanguard"
+  type: Job
+  period: "Jun – Aug 2021"
+  dates:
+    start: "2021-06-01"
+    end: "2021-08-31"
+  current: false
+  highlights: "Built onboarding web pages with Angular, and a feature for viewing volunteer events with Electron and AWS DynamoDB."
+
+- key: rutgers-learning-assistant-data-structures
+  name: "Learning Assistant, Data Structures"
+  organization: "Rutgers University–New Brunswick"
+  type: Job
+  period: "Jan 2021 – May 2023"
+  dates:
+    start: "2021-01-01"
+    end: "2023-05-31"
+  current: false
+  highlights: "Led group discussions on topics such as linked lists, trees, hash tables, graphs and Big O."
+
+- key: rutgers-learning-assistant-intro-cs
+  name: "Learning Assistant, Intro to Computer Science"
+  organization: "Rutgers University–New Brunswick"
+  type: Job
+  period: "Aug 2020 – Jan 2021"
+  dates:
+    start: "2020-08-01"
+    end: "2021-01-31"
+  current: false
+  highlights: "Led a weekly recitation of 15–20 students, with group discussions and quizzes."
+
+- key: rutgers-bs-computer-science
+  name: "BS in Computer Science"
+  organization: "Rutgers University–New Brunswick"
+  type: Education
+  period: "Sep 2019 – May 2023"
+  dates:
+    start: "2019-09-01"
+    end: "2023-05-31"
+  current: false

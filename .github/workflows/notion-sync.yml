@@ -1,23 +1,21 @@
 name: Notion sync
 
 on:
+  # Every PR: "Validate content" is required to merge, so it must always report a result.
   pull_request:
-    paths:
-      - "content/**"
-      - "config/**"
-      - "schema/**"
-      - "templates/**"
-      - "sync/**"
-      - "tests/**"
-      - "pyproject.toml"
-      - ".github/workflows/notion-sync.yml"
   push:
     branches: [main]
     paths:
       - "content/**"
       - "config/**"
+      - "sync/**"
+      - "pyproject.toml"
   workflow_dispatch:
     inputs:
+      publish:
+        description: "Publish to the live page after staging. A merge never does this"
+        type: boolean
+        default: false
       full:
         description: "Full reconcile: treat every entity as changed and archive rows whose Key is gone"
         type: boolean
@@ -58,6 +56,17 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write
+    outputs:
+      # "true" once the preflight found staging configured. If the sync step then fails,
+      # the job fails, and promote (which implicitly requires success) is still blocked.
+      staged: ${{ steps.preflight.outputs.ready }}
+    env:
+      # Optional: keep staging IDs out of config/notion.yaml by setting these as variables.
+      # Empty values fall back to config/notion.yaml.
+      NOTION_STAGING_HOME_PAGE: ${{ vars.NOTION_STAGING_HOME_PAGE }}
+      NOTION_STAGING_PROJECTS_PAGE: ${{ vars.NOTION_STAGING_PROJECTS_PAGE }}
+      NOTION_STAGING_GALLERY_DATA_SOURCE: ${{ vars.NOTION_STAGING_GALLERY_DATA_SOURCE }}
+      NOTION_STAGING_CAREER_DATA_SOURCE: ${{ vars.NOTION_STAGING_CAREER_DATA_SOURCE }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -69,29 +78,113 @@ jobs:
           python-version: "3.12"
       - name: Install
         run: pip install .
+
+      - name: Preflight (staging IDs and NOTION_TOKEN)
+        id: preflight
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+        run: |
+          problems=""
+
+          if [ -z "${NOTION_TOKEN:-}" ]; then
+            problems="${problems}- NOTION_TOKEN is not set (add it as a secret of the notion-staging environment)."$'\n'
+          fi
+
+          # Reuse the sync's own loader so "configured" means exactly what the CLI means.
+          if ! id_check="$(python - <<'PY' 2>&1
+          import sys
+          from portfolio_sync.config import ConfigError, load_settings
+          try:
+              load_settings().target("staging")
+          except ConfigError as exc:
+              print(exc)
+              sys.exit(1)
+          PY
+          )"; then
+            problems="${problems}- Staging IDs: ${id_check}"$'\n'
+          fi
+
+          if [ -n "$problems" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Staging skipped::Staging is not configured yet; nothing was written to Notion. See the run summary."
+            {
+              echo "## Staging skipped"
+              echo
+              echo "Nothing was written to Notion, and production will not be promoted from this run."
+              echo
+              printf '%s' "$problems"
+              echo
+              echo "See docs/SETUP.md for how to create the staging copy and set its IDs."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Git identity (for the marker tag)
+        if: steps.preflight.outputs.ready == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      # New sync code can change what any entity should look like, but the sync only
+      # looks at entities whose content changed. So check all of them after a code change.
+      - name: Choose what to check
+        id: scope
+        if: steps.preflight.outputs.ready == 'true'
+        env:
+          FULL_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.full }}
+        run: |
+          full=""
+          if [ "$FULL_INPUT" = "true" ]; then
+            full="--full"
+          elif git rev-parse -q --verify "refs/tags/notion/staging^{commit}" >/dev/null \
+            && ! git diff --quiet refs/tags/notion/staging HEAD -- sync pyproject.toml; then
+            full="--full"
+            echo "::notice title=Full staging check::The sync code changed since the last staging sync, so every entity is checked."
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
       - name: Sync staging
+        if: steps.preflight.outputs.ready == 'true'
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
-          # Optional: keep staging IDs out of config/notion.yaml by setting these as environment variables.
-          NOTION_STAGING_HOME_PAGE: ${{ vars.NOTION_STAGING_HOME_PAGE }}
-          NOTION_STAGING_PROJECTS_PAGE: ${{ vars.NOTION_STAGING_PROJECTS_PAGE }}
-          NOTION_STAGING_GALLERY_DATA_SOURCE: ${{ vars.NOTION_STAGING_GALLERY_DATA_SOURCE }}
-          NOTION_STAGING_CAREER_DATA_SOURCE: ${{ vars.NOTION_STAGING_CAREER_DATA_SOURCE }}
-          FULL_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.full && '--full' || '' }}
+          FULL_FLAG: ${{ steps.scope.outputs.full }}
           MASS_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_mass_archive && '--allow-mass-archive' || '' }}
         run: >
           portfolio-sync sync --target staging $FULL_FLAG $MASS_FLAG
           --update-tag --push-tag --summary "$GITHUB_STEP_SUMMARY"
 
+      - name: Report whether production will be promoted
+        env:
+          PRODUCTION_ENABLED: ${{ vars.PRODUCTION_ENABLED }}
+          PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+          STAGED: ${{ steps.preflight.outputs.ready }}
+        run: |
+          {
+            echo
+            echo "## Production"
+            if [ "$STAGED" != "true" ]; then
+              echo "Not promoted: staging was skipped."
+            elif [ "$PUBLISH" != "true" ]; then
+              echo "Not promoted: only staging was updated. Check it, then use Run workflow with **publish** ticked."
+            elif [ "$PRODUCTION_ENABLED" != "true" ]; then
+              echo "Not promoted: repository variable PRODUCTION_ENABLED is not \"true\"."
+            else
+              echo "Promotion requested. It waits for approval if the production environment has required reviewers."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   promote:
     name: Promote to production
     needs: stage
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # PRODUCTION_ENABLED must be a repository (or organization) variable:
+    # environment-scoped variables are not readable in a job-level `if`.
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      && inputs.publish
+      && github.ref == 'refs/heads/main'
+      && vars.PRODUCTION_ENABLED == 'true'
+      && needs.stage.outputs.staged == 'true'
     runs-on: ubuntu-latest
+    # Also waits for approval if this environment has required reviewers.
     environment:
       name: production
       url: https://www.notion.so/447d0721050a81d49cb9dda1a0fb3a6f
