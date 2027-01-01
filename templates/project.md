@@ -13,7 +13,7 @@ dates:
 language: Python             # an allowed Language option
 topics: [AI agents]          # allowed Topic options, at least one
 github: https://github.com/your-username/my-project
-front_image: https://raw.githubusercontent.com/your-username/my-project/main/docs/cover.png
+front_image: https://images.unsplash.com/photo--2D4tjno5fY
 writeup_title: "My Project: A Short Subtitle"   # optional; defaults to `name`
 manage_subpages: false       # optional; false leaves sub-pages inside the write-up hand-edited
 ---
@@ -37,3 +37,4 @@ what you built to solve it.
 | AI | Claude via the Anthropic API |
 
 **Code:** [github.com/your-username/my-project](https://github.com/your-username/my-project)
+
