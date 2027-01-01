@@ -181,7 +181,7 @@ def about_blocks(
                 else:
                     rich += text_runs(f"{link.icon} ")
             if link.url:
-                rich += text_runs(link.label, link=link.url)
+                rich += text_runs(link.label, bold=True, link=link.url)
             else:
                 if link.notion_page == "projects":
                     page = target.projects_page

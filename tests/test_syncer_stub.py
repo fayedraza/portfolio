@@ -272,7 +272,7 @@ def test_about_custom_emoji_is_idempotent_when_notion_matches(notion_stub, setti
             "plain_text": ":github:",
         },
         rich(" "),
-        rich("GitHub", link="https://github.com/u"),
+        rich("GitHub", link="https://github.com/u", bold=True),
     ])
     blocks = [
         block("h1", "heading_2", [rich("About me")]),

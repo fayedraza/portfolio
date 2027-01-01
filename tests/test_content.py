@@ -146,9 +146,11 @@ def test_about_link_custom_emoji_renders_mention_or_omits_when_missing():
     }
     assert runs[1]["text"]["content"] == " "
     assert runs[2]["text"] == {"content": "GitHub", "link": {"url": "https://github.com/u"}}
+    assert runs[2]["annotations"] == {"bold": True}
     # Missing :linkedin: is omitted rather than rendered as literal ":linkedin:"
     assert runs[3]["text"]["content"] == " · "
     assert runs[4]["text"] == {"content": "LinkedIn", "link": {"url": "https://www.linkedin.com/in/u"}}
+    assert runs[4]["annotations"] == {"bold": True}
 
     # Signature matches Notion's read-back shape (which adds name, url, plain_text)
     readback = [
@@ -158,9 +160,9 @@ def test_about_link_custom_emoji_renders_mention_or_omits_when_missing():
             "plain_text": ":github:",
         },
         {"type": "text", "text": {"content": " ", "link": None}, "plain_text": " "},
-        {"type": "text", "text": {"content": "GitHub", "link": {"url": "https://github.com/u"}}},
+        {"type": "text", "text": {"content": "GitHub", "link": {"url": "https://github.com/u"}}, "annotations": {"bold": True}},
         {"type": "text", "text": {"content": " · ", "link": None}},
-        {"type": "text", "text": {"content": "LinkedIn", "link": {"url": "https://www.linkedin.com/in/u"}}},
+        {"type": "text", "text": {"content": "LinkedIn", "link": {"url": "https://www.linkedin.com/in/u"}}, "annotations": {"bold": True}},
     ]
     assert signature(runs) == signature(readback)
 
