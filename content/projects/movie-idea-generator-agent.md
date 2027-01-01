@@ -12,7 +12,7 @@ topics: [AI agents]
 github: https://github.com/fayedraza/Movie-Idea-Generator-Agent
 front_image: https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-cover.jpg
 ---
-![Photo from [Unsplash](https://unsplash.com/photos/a-black-and-white-movie-clapper-on-a-white-background-33LxhLSWQx0)](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-cover.jpg)
+![Photo by [The Maker Jess](https://unsplash.com/@themakerjess) on [Unsplash](https://unsplash.com/photos/a-black-and-white-movie-clapper-on-a-white-background-33LxhLSWQx0)](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-cover.jpg)
 
 ## What is it?
 

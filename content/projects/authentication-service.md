@@ -13,7 +13,7 @@ github: https://github.com/fayedraza/authentication-service
 front_image: https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-cover.jpg
 manage_subpages: true
 ---
-![Photo from [Unsplash](https://unsplash.com/photos/facebook-login-screen-with-username-and-password-fields-2_rlRMukZO4)](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-cover.jpg)
+![Photo by [Zulfugar Karimov](https://unsplash.com/@zulfugarkarimov) on [Unsplash](https://unsplash.com/photos/facebook-login-screen-with-username-and-password-fields-2_rlRMukZO4)](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-cover.jpg)
 
 ## What is it?
 
