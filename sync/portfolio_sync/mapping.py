@@ -163,6 +163,8 @@ def about_blocks(
         for i, link in enumerate(about.links):
             if i:
                 rich += text_runs(" · ")
+            if link.icon:
+                rich += text_runs(f"{link.icon} ")
             if link.url:
                 rich += text_runs(link.label, link=link.url)
             else:

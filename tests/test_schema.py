@@ -43,6 +43,10 @@ def test_about_template_is_valid():
     assert errors_for("about", frontmatter("templates/about.md")) == []
 
 
+def test_content_about_is_valid():
+    assert errors_for("about", frontmatter("content/about.md")) == []
+
+
 def test_career_template_is_valid():
     data = yaml.safe_load((ROOT / "templates/career.yaml").read_text(encoding="utf-8"))
     assert errors_for("career", data) == []
