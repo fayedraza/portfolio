@@ -349,6 +349,58 @@ def test_about_sync_moves_existing_projects_and_research_out_of_blank_row(notion
     ]
 
 
+def test_about_sync_restores_trashed_blank_row_moves_pages_and_rearchives(notion_stub, tmp_path):
+    target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
+    trashed_proj = {**page(PROJECTS), "in_trash": True, "archived": True, "parent": {"type": "page_id", "page_id": BLANK_ROW}}
+    restored_proj = {**page(PROJECTS), "in_trash": False, "archived": False, "parent": {"type": "page_id", "page_id": BLANK_ROW}}
+    home_blocks = _home_with_old_links()
+    home_blocks[2] = block("p2", "paragraph", [
+        rich("GitHub", link="https://github.com/u"),
+        rich(" · "),
+        mention(PROJECTS, "Projects"),
+        rich(" · "),
+        mention(RESEARCH_PAGE, RESEARCH_PAGE_TITLE),
+        rich(" · "),
+        rich("Resume", link="https://github.com/u/r.pdf"),
+    ])
+    notion_stub.on("GET", rf"pages/{PROJECTS}", trashed_proj, restored_proj)
+    notion_stub.on("PATCH", rf"pages/{BLANK_ROW}", page(BLANK_ROW))
+    notion_stub.on(
+        "GET", rf"blocks/{BLANK_ROW}/children",
+        list_response([block(RESEARCH_PAGE, "child_page", title=RESEARCH_PAGE_TITLE)]),
+    )
+    notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))
+    notion_stub.on("POST", rf"pages/{PROJECTS}/move", page(PROJECTS))
+    notion_stub.on("POST", rf"pages/{RESEARCH_PAGE}/move", page(RESEARCH_PAGE))
+
+    report = _run_sync(tmp_path, target, Content(about=_about_with_research()), ChangeSet(about=True))
+
+    assert report.errors == []
+    assert [(c.method, c.path, c.body) for c in notion_stub.writes()] == [
+        ("PATCH", f"pages/{BLANK_ROW}", {"in_trash": False}),
+        ("POST", f"pages/{PROJECTS}/move", {"parent": {"type": "page_id", "page_id": HOME}}),
+        ("POST", f"pages/{RESEARCH_PAGE}/move", {"parent": {"type": "page_id", "page_id": HOME}}),
+        ("PATCH", f"pages/{BLANK_ROW}", {"archived": True}),
+    ]
+
+
+def test_about_sync_reports_clear_error_when_trashed_parent_cannot_be_restored(notion_stub, tmp_path):
+    from notion_stub import api_error
+
+    target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
+    trashed_proj = {**page(PROJECTS), "in_trash": True, "archived": True, "parent": {"type": "page_id", "page_id": BLANK_ROW}}
+    notion_stub.on("GET", rf"pages/{PROJECTS}", trashed_proj)
+    notion_stub.on("PATCH", rf"pages/{BLANK_ROW}", api_error(404, "object_not_found", "Could not find page"))
+    notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(_home_with_old_links()))
+
+    report = _run_sync(tmp_path, target, Content(about=_about_with_research()), ChangeSet(about=True))
+
+    assert any(BLANK_ROW in w and "Notion Trash" in w for w in report.warnings)
+    assert any(BLANK_ROW in e and "Notion Trash" in e for e in report.errors)
+    # Never creates a duplicate Paper Reviews page when legacy parent is unreadable
+    assert notion_stub.find("POST", r"pages") == []
+
+
 def test_about_sync_renames_legacy_research_papers_page_to_paper_reviews(notion_stub, tmp_path):
     target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
     proj_page = {**page(PROJECTS), "parent": {"type": "page_id", "page_id": HOME}}
