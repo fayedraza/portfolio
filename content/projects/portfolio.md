@@ -12,12 +12,11 @@ topics:
   - Notion API
   - CLI
 github: https://github.com/fayedraza/portfolio-content
-front_image: https://images.unsplash.com/photo-1584824486509-112e4181ff6b
+front_image: dollar-gill--2D4tjno5fY-unsplash.jpg
 writeup_title: Building the Portfolio Sync Engine
 manage_subpages: true
 ---
 
-Photo by [Unsplash User](https://unsplash.com) on [Unsplash](https://unsplash.com). A stack of different colored folders on a white background.
+Photo by [Dollar Gill](https://unsplash.com/@dollargill) on [Unsplash](https://unsplash.com).
 
 Automated sync utilities and content structure for managing portfolio pages, career history, and Notion synchronization.
-
