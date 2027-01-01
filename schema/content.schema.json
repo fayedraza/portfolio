@@ -59,6 +59,12 @@
       "required": ["label"],
       "properties": {
         "label": { "$ref": "#/$defs/nonEmptyText" },
+        "icon": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "Optional emoji shown before the link label."
+        },
         "url": { "$ref": "#/$defs/webOrEmailUrl" },
         "notion_page": {
           "type": "string",

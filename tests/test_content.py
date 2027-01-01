@@ -98,9 +98,31 @@ def test_parse_about_paragraphs_and_links():
     about = parse_about(ABOUT_MD)
     assert about.heading == "About me"
     assert about.paragraphs == ("I build things with Python.", "I study things.")
-    assert [(link.label, link.url, link.notion_page) for link in about.links] == [
-        ("GitHub", "https://github.com/u", None),
-        ("Projects", None, "projects"),
+    assert [(link.label, link.url, link.notion_page, link.icon) for link in about.links] == [
+        ("GitHub", "https://github.com/u", None, None),
+        ("Projects", None, "projects", None),
+    ]
+
+
+def test_about_link_icon_renders_before_url():
+    about = parse_about(
+        "---\nheading: About Me\nlinks:\n"
+        "  - { label: GitHub, icon: '🐙', url: 'https://github.com/u' }\n"
+        "  - { label: Projects, notion_page: projects }\n"
+        "---\nHello.\n"
+    )
+    assert about.links[0].icon == "🐙"
+    assert about.links[1].icon is None
+    blocks = about_blocks(about, Target("staging", "h", "p", "g", "c"))
+    _, runs = blocks[-1]
+    assert [
+        (r.get("type"), (r.get("text") or {}).get("content"), ((r.get("text") or {}).get("link") or {}).get("url"))
+        for r in runs
+    ] == [
+        ("text", "🐙 ", None),
+        ("text", "GitHub", "https://github.com/u"),
+        ("text", " · ", None),
+        ("mention", None, None),
     ]
 
 

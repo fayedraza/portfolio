@@ -18,7 +18,7 @@ LINK_TARGETS = ("projects", "research")
 OPTION_KINDS = ("status", "language", "topic", "type")
 
 ABOUT_FIELDS = frozenset({"heading", "links", "resume"})
-LINK_FIELDS = frozenset({"label", "url", "notion_page"})
+LINK_FIELDS = frozenset({"label", "url", "notion_page", "icon"})
 DATE_FIELDS = frozenset({"start", "end"})
 PROJECT_FIELDS = frozenset({
     "key", "name", "icon", "summary", "status", "dates", "language", "topics",
@@ -45,6 +45,7 @@ class Link:
     label: str
     url: str | None = None
     notion_page: str | None = None
+    icon: str | None = None
 
 
 @dataclass(frozen=True)
@@ -195,7 +196,8 @@ def parse_about(text: str, source: str = ABOUT_PATH) -> About:
             raise ContentError(f"{source}: links[{i}] needs exactly one of url or notion_page")
         if page and page not in LINK_TARGETS:
             raise ContentError(f"{source}: links[{i}].notion_page must be one of {', '.join(LINK_TARGETS)}")
-        links.append(Link(str(item["label"]), str(url) if url else None, str(page) if page else None))
+        icon = str(item["icon"]).strip() if item.get("icon") else None
+        links.append(Link(str(item["label"]), str(url) if url else None, str(page) if page else None, icon=icon))
     # A line that starts with "- " begins a bullet; it keeps that prefix. Other lines are joined.
     paragraphs = tuple(
         " ".join(line.strip() for line in part.splitlines()).strip()
