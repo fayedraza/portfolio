@@ -191,7 +191,7 @@ def about_blocks(
                     page = resume_page or target.home_page
                 else:
                     page = target.home_page
-                rich.append(page_mention(page))
+                rich.append(page_mention(page, color="gray"))
         blocks.append(("paragraph", rich))
     return blocks
 

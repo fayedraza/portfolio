@@ -124,6 +124,7 @@ def test_about_link_icon_renders_before_url():
         ("text", " · ", None),
         ("mention", None, None),
     ]
+    assert runs[-1]["annotations"] == {"color": "gray"}
 
 
 def test_about_link_custom_emoji_renders_mention_or_omits_when_missing():
