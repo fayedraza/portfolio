@@ -118,6 +118,13 @@ class Notion:
     def archive_page(self, page_id: str) -> dict:
         return self._call("PATCH", f"pages/{page_id}", body={"archived": True})
 
+    def move_page(self, page_id: str, parent_page_id: str) -> dict:
+        return self._call(
+            "POST",
+            f"pages/{page_id}/move",
+            body={"parent": {"type": "page_id", "page_id": parent_page_id}},
+        )
+
     def append_children(self, block_id: str, children: list[dict], *, after: str | None = None) -> list[dict]:
         created: list[dict] = []
         for i in range(0, len(children), MAX_CHILDREN_PER_CALL):

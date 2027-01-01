@@ -239,10 +239,11 @@ def _home_with_old_links() -> list[dict]:
     ]
 
 
-def test_about_sync_auto_creates_research_page_next_to_projects(notion_stub, tmp_path):
+def test_about_sync_auto_creates_research_page_under_home_and_moves_projects(notion_stub, tmp_path):
     target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
     proj_page = {**page(PROJECTS), "parent": {"type": "page_id", "page_id": BLANK_ROW}}
     notion_stub.on("GET", rf"pages/{PROJECTS}", proj_page)
+    notion_stub.on("POST", rf"pages/{PROJECTS}/move", page(PROJECTS))
     notion_stub.on("GET", rf"blocks/{BLANK_ROW}/children", list_response([block(PROJECTS, "child_page", title="Projects")]))
     notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(_home_with_old_links()))
     notion_stub.on("POST", r"pages", page(RESEARCH_PAGE))
@@ -251,8 +252,11 @@ def test_about_sync_auto_creates_research_page_next_to_projects(notion_stub, tmp
     report = _run_sync(tmp_path, target, Content(about=_about_with_research()), ChangeSet(about=True))
 
     assert report.errors == []
+    (move,) = notion_stub.find("POST", rf"pages/{PROJECTS}/move")
+    assert move.body == {"parent": {"type": "page_id", "page_id": HOME}}
+
     (create,) = notion_stub.find("POST", r"pages")
-    assert create.body["parent"] == {"type": "page_id", "page_id": BLANK_ROW}
+    assert create.body["parent"] == {"type": "page_id", "page_id": HOME}
     assert create.body["properties"]["title"]["title"][0]["text"]["content"] == RESEARCH_PAGE_TITLE
     assert create.body["icon"] == {"type": "emoji", "emoji": RESEARCH_PAGE_ICON}
     intro = create.body["children"][0]["paragraph"]["rich_text"][0]["text"]["content"]
@@ -265,7 +269,10 @@ def test_about_sync_auto_creates_research_page_next_to_projects(notion_stub, tmp
         if r.get("type") == "mention"
     ]
     assert mentions == [PROJECTS, RESEARCH_PAGE]
-    assert report.changes[0].details[0] == f"create '{RESEARCH_PAGE_TITLE}' page"
+    assert report.changes[0].details[:2] == [
+        "move 'Projects' page under home page",
+        f"create '{RESEARCH_PAGE_TITLE}' page",
+    ]
 
 
 def test_about_sync_dry_run_reports_research_page_creation_without_writing(notion_stub, tmp_path):
@@ -279,10 +286,35 @@ def test_about_sync_dry_run_reports_research_page_creation_without_writing(notio
 
     assert report.errors == []
     assert notion_stub.writes() == []
+    assert "move 'Projects' page under home page" in report.changes[0].details
     assert f"create '{RESEARCH_PAGE_TITLE}' page" in report.changes[0].details
 
 
 def test_about_sync_reuses_existing_research_page_without_writes(notion_stub, tmp_path):
+    target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
+    proj_page = {**page(PROJECTS), "parent": {"type": "page_id", "page_id": HOME}}
+    home_blocks = _home_with_old_links()
+    home_blocks[2] = block("p2", "paragraph", [
+        rich("GitHub", link="https://github.com/u"),
+        rich(" · "),
+        mention(PROJECTS, "Projects"),
+        rich(" · "),
+        mention(RESEARCH_PAGE, RESEARCH_PAGE_TITLE),
+        rich(" · "),
+        rich("Resume", link="https://github.com/u/r.pdf"),
+    ])
+    home_blocks.append(block(RESEARCH_PAGE, "child_page", title=RESEARCH_PAGE_TITLE))
+    notion_stub.on("GET", rf"pages/{PROJECTS}", proj_page)
+    notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))
+
+    report = _run_sync(tmp_path, target, Content(about=_about_with_research()), ChangeSet(about=True))
+
+    assert report.errors == []
+    assert report.changes[0].action == "unchanged"
+    assert notion_stub.writes() == []
+
+
+def test_about_sync_moves_existing_projects_and_research_out_of_blank_row(notion_stub, tmp_path):
     target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
     proj_page = {**page(PROJECTS), "parent": {"type": "page_id", "page_id": BLANK_ROW}}
     home_blocks = _home_with_old_links()
@@ -301,17 +333,25 @@ def test_about_sync_reuses_existing_research_page_without_writes(notion_stub, tm
         list_response([block(RESEARCH_PAGE, "child_page", title=RESEARCH_PAGE_TITLE)]),
     )
     notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))
+    notion_stub.on("POST", rf"pages/{PROJECTS}/move", page(PROJECTS))
+    notion_stub.on("POST", rf"pages/{RESEARCH_PAGE}/move", page(RESEARCH_PAGE))
 
     report = _run_sync(tmp_path, target, Content(about=_about_with_research()), ChangeSet(about=True))
 
     assert report.errors == []
-    assert report.changes[0].action == "unchanged"
-    assert notion_stub.writes() == []
+    assert [(c.method, c.path, c.body) for c in notion_stub.writes()] == [
+        ("POST", f"pages/{PROJECTS}/move", {"parent": {"type": "page_id", "page_id": HOME}}),
+        ("POST", f"pages/{RESEARCH_PAGE}/move", {"parent": {"type": "page_id", "page_id": HOME}}),
+    ]
+    assert report.changes[0].details == [
+        "move 'Projects' page under home page",
+        f"move '{RESEARCH_PAGE_TITLE}' page under home page",
+    ]
 
 
 def test_about_sync_renames_legacy_research_papers_page_to_paper_reviews(notion_stub, tmp_path):
     target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
-    proj_page = {**page(PROJECTS), "parent": {"type": "page_id", "page_id": BLANK_ROW}}
+    proj_page = {**page(PROJECTS), "parent": {"type": "page_id", "page_id": HOME}}
     home_blocks = _home_with_old_links()
     home_blocks[2] = block("p2", "paragraph", [
         rich("GitHub", link="https://github.com/u"),
@@ -322,11 +362,8 @@ def test_about_sync_renames_legacy_research_papers_page_to_paper_reviews(notion_
         rich(" · "),
         rich("Resume", link="https://github.com/u/r.pdf"),
     ])
+    home_blocks.append(block(RESEARCH_PAGE, "child_page", title="Research Papers"))
     notion_stub.on("GET", rf"pages/{PROJECTS}", proj_page)
-    notion_stub.on(
-        "GET", rf"blocks/{BLANK_ROW}/children",
-        list_response([block(RESEARCH_PAGE, "child_page", title="Research Papers")]),
-    )
     notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))
     notion_stub.on("PATCH", rf"pages/{RESEARCH_PAGE}", page(RESEARCH_PAGE))
 

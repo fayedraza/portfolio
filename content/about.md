@@ -17,6 +17,7 @@ links:
 - label: Email
   icon: ✉️
   url: mailto:fayed.raza@outlook.com
+resume: content/resume/Fayed_Raza_Resume.pdf
 ---
 I'm a software engineer at Capital One, where I build and ship machine learning pipelines pertaining to fraud detection systems for business clients. That includes streaming apps in Apache Flink, PySpark applications, and the cloud infrastructure they run on. I use AI-assisted workflows to move quickly from spec to production.
 
