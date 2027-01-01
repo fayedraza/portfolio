@@ -7,10 +7,11 @@ heading: About me
 # Rendered as one paragraph, joined with " · ".
 # A link has either `url` (an external link) or `notion_page` (a mention of a page
 # in the same target, so staging mentions staging and production mentions
-# production). The only notion_page value supported now is `projects`.
+# production). Supported notion_page values: `projects`, `research`.
 links:
   - { label: GitHub, url: "https://github.com/your-username" }
   - { label: Projects, notion_page: projects }
+  - { label: Research Papers, notion_page: research }
 
 # Optional. A PDF in content/resume/, uploaded to Notion and shown under the links.
 # To update it, replace the file. Anyone who can see the page can download it, so

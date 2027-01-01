@@ -1,4 +1,4 @@
-"""Parse and validate content/: about.md, projects/<slug>.md and career.yaml."""
+"""Parse and validate content/: about.md, projects/<slug>.md, research/<slug>.md and career.yaml."""
 from __future__ import annotations
 
 import datetime as _dt
@@ -11,9 +11,10 @@ import yaml
 ABOUT_PATH = "content/about.md"
 CAREER_PATH = "content/career.yaml"
 PROJECTS_DIR = "content/projects"
+RESEARCH_DIR = "content/research"
 RESUME_DIR = "content/resume"
 MAX_RESUME_BYTES = 5 * 1024 * 1024  # Notion's limit per file on free workspaces
-LINK_TARGETS = ("projects",)
+LINK_TARGETS = ("projects", "research")
 OPTION_KINDS = ("status", "language", "topic", "type")
 
 ABOUT_FIELDS = frozenset({"heading", "links", "resume"})
@@ -23,11 +24,15 @@ PROJECT_FIELDS = frozenset({
     "key", "name", "icon", "summary", "status", "dates", "language", "topics",
     "github", "front_image", "manage_subpages",
 })
+RESEARCH_FIELDS = frozenset({
+    "key", "title", "icon", "authors", "venue", "date", "summary", "url", "code", "topics",
+})
 CAREER_FIELDS = frozenset({
     "key", "name", "organization", "type", "period", "dates", "current", "highlights",
 })
 
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+PARTIAL_DATE_RE = re.compile(r"^[0-9]{4}(?:-(?:0[1-9]|1[0-2]))?$")
 FRONTMATTER_RE = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)(.*)\Z", re.S)
 
 
@@ -78,6 +83,22 @@ class Project:
 
 
 @dataclass(frozen=True)
+class ResearchPaper:
+    key: str
+    title: str
+    icon: str | None
+    authors: tuple[str, ...]
+    venue: str | None
+    date: str | None
+    summary: str | None
+    url: str | None
+    code: str | None
+    topics: tuple[str, ...]
+    body: str
+    source: str
+
+
+@dataclass(frozen=True)
 class CareerEntry:
     key: str
     name: str
@@ -94,6 +115,7 @@ class CareerEntry:
 class Content:
     about: About | None = None
     projects: dict[str, Project] = field(default_factory=dict)
+    research: dict[str, ResearchPaper] = field(default_factory=dict)
     career: dict[str, CareerEntry] = field(default_factory=dict)
 
 
@@ -315,10 +337,77 @@ def _load_subpages(root: Path, content: Content, errors: list[str]) -> None:
         content.projects[key] = replace(project, subpages=(*project.subpages, page))
 
 
+def _paper_date(value, source: str) -> str | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        raise ContentError(f"{source}: date must be YYYY, YYYY-MM or YYYY-MM-DD, got {value!r}")
+    if isinstance(value, int):
+        text = str(value)
+    elif isinstance(value, _dt.datetime):
+        return value.date().isoformat()
+    elif isinstance(value, _dt.date):
+        return value.isoformat()
+    elif isinstance(value, str):
+        text = value.strip()
+    else:
+        raise ContentError(f"{source}: date must be YYYY, YYYY-MM or YYYY-MM-DD, got {value!r}")
+    if PARTIAL_DATE_RE.match(text):
+        return text
+    try:
+        return _dt.date.fromisoformat(text).isoformat()
+    except ValueError:
+        raise ContentError(f"{source}: date must be YYYY, YYYY-MM or YYYY-MM-DD, got {value!r}") from None
+
+
+def _string_list(meta: dict, name: str, source: str, *, unique: bool = False) -> tuple[str, ...]:
+    raw = meta.get(name)
+    if raw is None:
+        return ()
+    if isinstance(raw, str):
+        raw = [raw]
+    if not isinstance(raw, list):
+        raise ContentError(f"{source}: '{name}' must be a list")
+    items = [str(v).strip() for v in raw if str(v).strip()]
+    if unique and len(set(items)) != len(items):
+        raise ContentError(f"{source}: '{name}' lists the same value twice")
+    return tuple(items)
+
+
+def parse_research(text: str, source: str) -> ResearchPaper:
+    meta, body = split_frontmatter(text, source)
+    _check_fields(meta, RESEARCH_FIELDS, source)
+    key = _require(meta, "key", source)
+    if not SLUG_RE.match(key):
+        raise ContentError(f"{source}: key '{key}' must be lowercase words joined by '-'")
+    title = _require(meta, "title", source)
+    return ResearchPaper(
+        key=key,
+        title=title,
+        icon=str(meta["icon"]).strip() if meta.get("icon") else None,
+        authors=_string_list(meta, "authors", source),
+        venue=str(meta["venue"]).strip() if meta.get("venue") else None,
+        date=_paper_date(meta.get("date"), source),
+        summary=str(meta["summary"]).strip() if meta.get("summary") else None,
+        url=str(meta["url"]).strip() if meta.get("url") else None,
+        code=str(meta["code"]).strip() if meta.get("code") else None,
+        topics=_string_list(meta, "topics", source, unique=True),
+        body=body.strip("\n"),
+        source=source,
+    )
+
+
 def is_project_path(path: str) -> bool:
     if not path.startswith(PROJECTS_DIR + "/") or not path.endswith(".md"):
         return False
     name = path[len(PROJECTS_DIR) + 1:]
+    return "/" not in name and not name.startswith("_")
+
+
+def is_research_path(path: str) -> bool:
+    if not path.startswith(RESEARCH_DIR + "/") or not path.endswith(".md"):
+        return False
+    name = path[len(RESEARCH_DIR) + 1:]
     return "/" not in name and not name.startswith("_")
 
 
@@ -354,6 +443,31 @@ def load_content(root: Path) -> tuple[Content, list[str]]:
                     f"{project.key}.md, or set key: {path.stem} if this is a different project)"
                 )
         _load_subpages(root, content, errors)
+    research_dir = root / RESEARCH_DIR
+    if research_dir.is_dir():
+        titles: dict[str, str] = {}
+        for path in sorted(research_dir.glob("*.md")):
+            rel = path.relative_to(root).as_posix()
+            if not is_research_path(rel):
+                continue
+            try:
+                paper = parse_research(path.read_text(encoding="utf-8"), rel)
+            except ContentError as exc:
+                errors.append(str(exc))
+                continue
+            if paper.key in content.research:
+                errors.append(f"{rel}: key '{paper.key}' is also used by {content.research[paper.key].source}")
+                continue
+            if path.stem != paper.key:
+                errors.append(
+                    f"{rel}: key '{paper.key}' must match the file name (rename the file to "
+                    f"{paper.key}.md, or set key: {path.stem} if this is a different paper)"
+                )
+            if paper.title in titles:
+                errors.append(f"{rel}: title '{paper.title}' is also used by {titles[paper.title]}")
+                continue
+            titles[paper.title] = rel
+            content.research[paper.key] = paper
     career_file = root / CAREER_PATH
     if career_file.is_file():
         try:
@@ -393,6 +507,10 @@ def validate(content: Content, allowed: dict[str, list[str]]) -> list[str]:
         for name, url in (("github", p.github), ("front_image", p.front_image)):
             if url and not url.startswith("https://"):
                 errors.append(f"{p.source}: {name} must be an https:// URL")
+    for r in content.research.values():
+        for name, url in (("url", r.url), ("code", r.code)):
+            if url and not url.startswith("https://"):
+                errors.append(f"{r.source}: {name} must be an https:// URL")
     for c in content.career.values():
         check(c.type, "type", f"{CAREER_PATH} '{c.key}'")
         if c.end and c.end < c.start:

@@ -11,6 +11,7 @@ This folder holds templates to copy from. **The validator never reads
 |---|---|---|
 | `about.md` | `content/about.md` (one file) | The "About me" heading, paragraphs and links line on the home page |
 | `project.md` | `content/projects/<key>.md` (one per project) | Frontmatter: a "My projects" gallery row. Body: the write-up, shown when you open the card |
+| `research.md` | `content/research/<key>.md` (one per paper) | A child page under the "Research Papers" page with its metadata header and notes |
 | `career.yaml` | entries go in `content/career.yaml` | "Career Timeline" rows |
 
 ## Rules the validator enforces
@@ -73,8 +74,8 @@ file, and every page when it is `false` (the default), are left for hand editing
 
 ## Deleting
 
-Deleting `content/projects/<key>.md`, or removing an entry from `career.yaml`,
-archives the matching Notion row. For a project, that includes its write-up, **including any hand-edited sub-pages inside it**. In production this
+Deleting `content/projects/<key>.md`, `content/research/<key>.md`, or removing an entry from `career.yaml`,
+archives the matching Notion row or paper page. For a project, that includes its write-up, **including any hand-edited sub-pages inside it**. In production this
 happens only after approval, and archived pages can be restored from Notion's
 trash for 30 days. A run that would archive more than 3 rows, or every row of a
 database, stops unless it is started with `--allow-mass-archive`.
