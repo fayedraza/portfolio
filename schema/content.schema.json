@@ -24,6 +24,14 @@
       "type": "string",
       "pattern": "^https://[^\\s]+$"
     },
+    "emailUrl": {
+      "type": "string",
+      "pattern": "^mailto:[^\\s]+$"
+    },
+    "webOrEmailUrl": {
+      "type": "string",
+      "pattern": "^(https://|mailto:)[^\\s]+$"
+    },
     "nonEmptyText": {
       "type": "string",
       "minLength": 1,
@@ -51,7 +59,7 @@
       "required": ["label"],
       "properties": {
         "label": { "$ref": "#/$defs/nonEmptyText" },
-        "url": { "$ref": "#/$defs/httpsUrl" },
+        "url": { "$ref": "#/$defs/webOrEmailUrl" },
         "notion_page": {
           "type": "string",
           "enum": ["projects", "research"],
