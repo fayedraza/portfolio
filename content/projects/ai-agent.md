@@ -15,30 +15,30 @@ manage_subpages: true
 ---
 <!-- notion:keep 447d0721050a81f3bfd9fe20f5f583ba uploaded image -->
 
-## What is it?
+## What Is It?
 
 AI Agent Wrapper (formerly Claude Wrapper) is a web app that runs on your own computer and gives you one place to direct a team of AI agents across any model. You describe a task, the agents plan it and work on it, and you approve what they do along the way.
 
-It replaces tedious command-line workflows with a single visual interface featuring side-by-side diff previews and one-click actions. A toggle in the workspace lets you switch anytime between **Agentic workflow** (for new projects and multi-step features) and **Regular chat** (for quick questions and smaller, targeted updates without full planning overhead), making it practical for any task size.
+It replaces tedious command-line workflows with a single visual interface featuring side-by-side diff previews and one-click actions. A toggle in the workspace lets you switch anytime between **agentic workflow** (for new projects and multi-step features) and **regular chat** (for quick questions and smaller, targeted updates without full planning overhead), making it practical for any task size.
 
-![The run canvas, with finished, working and planned agents. Screenshots show the real app with a made-up project and figures.](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-canvas.png)
+![The run canvas, with finished, working and planned agents.](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-canvas.png)
 
-## What does it do?
+## What Does it Do?
 
-- **Toggles between Agentic workflow and Regular chat.** Switch right from the workspace between full multi-agent runs for larger features and **Regular chat** for smaller updates and quick questions — with optional repo and custom-file context, streaming replies, side-by-side proposed diffs, safe file writes, and direct GitHub push/PR without spinning up a full plan.
-- **Supports all models.** You are no longer locked into Claude — runs can use models across providers, letting you pick the model that fits the task and budget.
+- **Toggles between agentic workflow and regular chat.** Switch right from the workspace between full multi-agent runs for larger features and **Regular chat** for smaller updates and quick questions — with optional repo and custom-file context, streaming replies, side-by-side proposed diffs, safe file writes, and direct GitHub push/PR without spinning up a full plan.
+- **Supports all models.** Runs can use models across providers, letting you pick the model that fits the task and budget.
 - **Plans the work with structured methods.** It breaks a feature into agents and shows which ones depend on each other before any of them start. You can also turn on **BMad**-style planning to draft and approve a structured spec (stories, acceptance criteria and capabilities) first — bringing a familiar planning pattern and team-of-agents pattern into the app so it works like **BMad as an interface**.
 - **Shows every agent on one screen.** The **canvas** shows all the agents running at once and how they connect. The **list** shows one row per agent, with its status, tokens and time.
 - **Estimates tokens, cost and time.** You see the figures for each agent up front, then compare them with real usage.
 - **Connects to outside services.** Agents use MCP servers to reach other services. When there's no suitable one, the app can build a custom server from the service's API, using FastMCP. Nothing is used until you approve it.
 
-## Why I built it
+## Why I Built It?
 
 Running several AI agents from the command line means switching between shells to see what each one is doing. That gets tiring, especially on a small screen. It's also hard to see the plan, or what it will cost, before the work starts.
 
 I wanted one interface that made any AI model easier to direct, and kept me in charge of what it does.
 
-## Why flights?
+## Why Flights?
 
 Running a team of agents is a lot like running an airport. Many flights are in the air at once, some can't leave until another lands, and each needs a route that doesn't waste fuel. Pilots fly the planes, but the control tower keeps them in order.
 
@@ -56,23 +56,25 @@ Running a team of agents is a lot like running an airport. Many flights are in t
 
 The comparison also explains the main idea: you don't have to fly every plane yourself, but you should always be able to see where they are and step in.
 
-## How it works
+## How It Works?
 
 ![Switching between Agentic workflow for larger features and Regular chat for smaller updates](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-workflow-diagram.png)
 
 After choosing a project and model, toggle between **Regular chat** and **Agentic workflow** depending on the size of the job.
 
-### Quick updates: Regular chat
+### For Quick Updates: Regular chat
 
 For smaller updates or quick questions, switch the toggle to **Regular chat**. You get a direct multi-turn conversation with optional repo and custom-file context, streaming replies, and proposed file diffs side by side — so you can review, write, and push to GitHub without spinning up a full multi-agent plan.
 
 ![Multi-turn Regular chat showing the workspace mode toggle, custom file context, and side-by-side proposed file diffs](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-chat.png)
 
+### For Agentic Workflow Builds
+
 ### 1. Plan
 
-For new projects or larger features, switch to **Agentic workflow**, describe the task in plain language, and pick your model. Either decompose the task straight into agents or turn on **Plan with BMad** to draft and approve a spec (stories and acceptance criteria) first, before agents are planned along with an estimate of tokens, time and cost.
+For new projects or larger features, switch to **agentic workflow**, describe the task in plain language, and pick your model. Either decompose the task straight into agents or turn on **Plan with BMad** to draft and approve a spec (stories and acceptance criteria) first, before agents are planned along with an estimate of tokens, time and cost.
 
-![A task and the agents proposed for it, with the Agentic workflow and Regular chat toggle, Plan with BMad switch, and per-agent model selector](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-plan.png)
+![A task and the agents proposed for it, with the agentic workflow and regular chat toggle, plan with BMad switch, and per-agent model selector](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-plan.png)
 
 ### 2. Approve
 
@@ -94,7 +96,7 @@ See what is new and what changes, and choose what to save. You can then push it 
 
 The **summary** compares the run with its estimate, and the **replay** shows the steps each agent really took.
 
-## Tech stack
+## Tech Stack
 
 | Part | Built with |
 |---|---|
@@ -107,12 +109,12 @@ The **summary** compares the run with its estimate, and the **replay** shows the
 | Saving progress | Redis |
 | Testing | Playwright, pytest |
 
-## What's next
+## What's Next?
 
-- **Model-aware regression estimates.** Supporting every model means very different token usage strategies and pricing per provider, so a single fixed formula isn't enough — a regression model trained across models is needed to predict tokens, cost and time reliably.
-- **Smoother handoffs between chat and full runs.** Now that **Regular chat** handles smaller updates and quick questions without the overhead of full multi-agent planning, the next step is making it effortless to escalate a chat session into an **Agentic workflow** run when a quick edit grows in scope.
+- **Model-aware regression estimates.** Supporting every model means very different token usage strategies and pricing per provider, so a single fixed formula isn't enough — a regression model trained across models is needed to predict tokens, cost and time reliably. During initial testing, we used Claude Opus 5.5, but we decided to support other models such as Gemini which leads to more inaccurate token estimates demanding a need for regression models.
+- **Smoother handoffs between chat and full runs.** Now that **regular chat** handles smaller updates and quick questions without the overhead of full multi-agent planning, the next step is continue to make it effortless to fully transform agentic coding via CLI to our wrapper. We need to decide between when to do a quick update vs a full agentic workflow.
 
-## Read more
+## Read More
 
 Results from real projects, expected vs. actual cost, how it's built, what broke and what I learned:
 

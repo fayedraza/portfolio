@@ -3,7 +3,7 @@ title: "Claude Wrapper in Detail: Results and Lessons"
 ---
 **Four apps. One control tower. Something new broke every time.**
 
-Here's what I built with AI Agent Wrapper (originally built as Claude Wrapper), what went wrong along the way, and what each app taught me.
+Here's what I built with AI Agent Wrapper, what went wrong along the way, and what each app taught me.
 
 <!-- The table of contents sits here in Notion. -->
 
@@ -18,7 +18,7 @@ Each project was planned, written and pushed to GitHub with AI Agent Wrapper, in
 | 3rd | [pokemon-cards-scalper-detector](https://github.com/fayedraza/pokemon-cards-scalper-detector) | Score how likely each card in a Pokémon set is to be scalped | An agent went ahead without my answer, and one estimate was 64 times too low | **Works.** 151 tests pass, and it scores real sets |
 | 4th | [home-search](https://github.com/fayedraza/home-search) | A front page for a home search site. Then, to test adding a feature to an existing app, rent search | The app worked, but a small setup mistake stopped its automated tests from running | **Works.** Rent search was added in a second run, and all 58 tests pass now that the setup is fixed |
 
-## Expected vs. actual: tokens, cost and time
+## Expected vs. Actual: Tokens, Cost, and Time
 
 I've started checking the estimates against real runs. These are nine completed runs, each with the estimate formula the app used at the time. I changed the formula after run 7. Each cell shows **expected → actual**.
 
@@ -36,7 +36,7 @@ I've started checking the estimates against real runs. These are nine completed 
 
 Runs marked * had a token estimate that was off by more than 25%. The misses in runs 1 to 7 are why I changed the formula. Run 3 looks close, but only because one agent's missing tool calls were hidden by estimates that were too high for others.
 
-### After changing the formula
+### After Changing the Formula
 
 This is how many of runs 1 to 7 come within 25% of the actual figure:
 
@@ -60,7 +60,7 @@ Runs 8 and 9 built the pipeline that keeps this page up to date. The formula had
 
 ## How it's built
 
-![How the frontend, FastAPI backend, Agentic workflow, Regular chat, MCP tools, Redis and model providers fit together](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-architecture-diagram.png)
+![How the frontend, FastAPI backend, Agentic workflow, Regular chat, MCP tools, Redis, and model providers fit together](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-architecture-diagram.png)
 
 Five decisions shaped it most:
 
@@ -70,33 +70,33 @@ Five decisions shaped it most:
 - **Two modes sharing one safe pipeline.** Toggling between **Agentic workflow** and **Regular chat** lets smaller updates and quick questions skip full decomposition and spec planning while still reusing the same pluggable LLM layer, optional repo and custom-file context, side-by-side diff review, secret scan, and GitHub push.
 - **Established planning methods.** Beyond basic task decomposition, the app supports structured framework methods like **BMad** — drafting an editable spec with stories, acceptance criteria and capabilities before planning the agents. Because BMad already provides a familiar planning pattern and team-of-agents pattern, the app acts more like **BMad as an interface**, making runs visual, predictable and far more useful on real projects.
 
-## What broke
+## What Broke?
 
 I tested AI Agent Wrapper by building real projects with it, one after another. Each one showed me something new to fix, and most of these problems got past every automated test first.
 
-### 1st: teaching-assistant
+### 1st: Teaching-Assistant
 
 - **A finished run left no app behind.** All six agents reported success, but the code was only in their replies: no new files, and nothing on GitHub. I had never planned for that step. Agents now give complete files, which you review before the app writes them.
 - **The tests passed, but grading would crash.** The generated code relied on an AI model that had been retired. Its tests used a stand-in for the AI service, so they never touched the broken part. Agents are now told which model works today, and to test the code that calls outside services.
 
-### 2nd: research-assistant
+### 2nd: Research-Assistant
 
 - **The pushed app couldn't start.** The app's safety check mistook a harmless line of code for a password and held back a file the project needed. Holding it back was reasonable. Doing it quietly was the real bug, because nothing said so next to the push button. Now any file left out is named right there, and that false alarm is gone.
 
-### 3rd: pokemon-cards-scalper-detector
+### 3rd: Pokemon-Cards-Scalper-Detector
 
 - **An agent went ahead without an answer.** It asked me to decide on its draft, and I asked to see the draft first. It took that as an answer and carried on with its own choice. Now you can ask for something without deciding, and the app holds the agent until you do decide.
 - **An estimate was 64 times too low.** A research agent was estimated at about 6,000 tokens and used about 408,000. The estimate ignored tool calls, and each one sends the whole conversation again. I reworked the estimates using 19 real runs, and the tables above show the estimates before and after. The part for tool calls still rests on only two agents, so I trust it least.
 - **The canvas lost its lines during the run.** The lines between agents flickered away with live updates. The tests had looked before and after an update, never during one. This is fixed.
 
-### 4th: home-search
+### 4th: Home-Search
 
 - **The app worked, but its automated tests couldn't run.** My fix for the first project's grading problem suited Python projects but not this JavaScript one, so the testing tools wouldn't install. I've corrected home-search, and fixed the instructions in AI Agent Wrapper that caused it.
 - **Adding a feature worked.** In a second run, I asked for rent search on top of the existing app. The agents built on what was there, and the tests grew from 32 to 58.
 
 The [full post-mortems](https://github.com/fayedraza/ai-agent-wrapper/blob/main/docs/post-mortems.md) cover the cause of each, why it wasn't caught and what changed.
 
-## What I learned
+## What I Learned?
 
 - **Passing tests don't mean it works.** Tests written alongside the code share its mistakes. Start the app and use it.
 - **A safety check has to be seen.** If it acts quietly, it becomes the next bug.
@@ -104,21 +104,21 @@ The [full post-mortems](https://github.com/fayedraza/ai-agent-wrapper/blob/main/
 - **Check estimates against real runs,** and again when agents start working differently.
 - **A fix can cause the next problem.** Try it on a different kind of project from the one that prompted it.
 
-### What surprised me most
+### What Surprised me the Most?
 
 How many tokens tool calls use. I assumed writing code would use the most. Instead, one research agent used about 408,000, mostly from resending its conversation with every tool call.
 
-### What I'd do differently
+### What I'd Do Differently?
 
 I'd treat token estimation as a prediction problem from the start. Today it's a fixed formula, based on 19 real runs on a single model, and it doesn't learn from new ones. It's weakest on tool calls, because it's hard to know in advance how many an agent will make.
 
-Now that AI Agent Wrapper supports **all models**, a fixed formula breaks down even faster: different models have very different token usage strategies (reasoning tokens, verbosity, caching and how aggressively they call tools), which directly affects both token volume and final price. I'd record every run from day one and train a **regression model** to predict tokens, cost and time across models — using features like the chosen model, tool calls, questions and files an agent handles. It would predict a likely range instead of a single number, and I'd keep it only if it beat the formula on new runs.
+Now that AI Agent Wrapper supports **all models (we first only used it with Claude)**, a fixed formula breaks down even faster: different models have very different token usage strategies (reasoning tokens, verbosity, caching and how aggressively they call tools), which directly affects both token volume and final price. I'd record every run from day one and train a **regression model** to predict tokens, cost and time across models — using features like the chosen model, tool calls, questions and files an agent handles. It would predict a likely range instead of a single number, and I'd keep it only if it beat the formula on new runs.
 
-## What's next
+## What's Next?
 
 - **Take a heavier look at regression models for multi-model estimates.** Supporting all models means each provider uses tokens differently and prices them differently. Collecting runs across providers and training a model-aware regression model is essential for accurate token, cost and time predictions.
-- **Refine the Agentic workflow vs. Regular chat handoff.** Adding the toggle between **Agentic workflow** and **Regular chat** gave smaller updates and quick questions a dedicated, lightweight path without the overhead of full task decomposition or **BMad** planning; next is making it effortless to hand off a chat session into a multi-agent run when a quick fix grows larger.
-- **Benchmark more runs across models and frameworks.** Every run in the tables above used Claude Opus 5.5; next is gathering real run data across other providers and BMad spec-first runs to see where cost and quality diverge.
+- **Refine the Agentic workflow vs. Regular chat handoff.** Adding the toggle between **agentic workflow** and **regular chat** gave smaller updates and quick questions a dedicated, lightweight path without the overhead of full task decomposition or **BMad** planning; next is making it effortless to hand off a chat session into a multi-agent run when a quick fix grows larger.
+- **Benchmark more runs across models and frameworks.** Every run in the tables above used Claude Opus 5.5; next is gathering real run data across other models and BMad spec-first runs to see where cost and quality diverge.
 - **Make the choice of tools more dependable,** by doing more runs on different kinds of projects to see what works and what doesn't:
   - **Trusted servers first.** The app already offers only companies' official MCP servers. I want to check that it reliably picks the best one for the task.
   - **A custom server when there's no trusted one.** The app already builds one with FastMCP around the service's API. I want to confirm that it does so whenever it should, and only then.
