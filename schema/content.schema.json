@@ -68,8 +68,8 @@
         "url": { "$ref": "#/$defs/webOrEmailUrl" },
         "notion_page": {
           "type": "string",
-          "enum": ["projects", "research"],
-          "description": "Name of a page in the current target's config (or auto-created Research Papers page), rendered as a page mention."
+          "enum": ["projects", "research", "resume"],
+          "description": "Name of a page in the current target's config (or auto-created Paper Reviews / Resume page), rendered as a page mention."
         }
       },
       "oneOf": [

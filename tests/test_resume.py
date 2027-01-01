@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import pytest
 
-from notion_stub import block, list_response, rich
+from notion_stub import block, list_response, mention, page, rich
 from portfolio_sync.changes import ChangeSet, diff_changeset
-from portfolio_sync.content import About, Content, ContentError, load_content, parse_about
+from portfolio_sync.content import About, Content, ContentError, Link, load_content, parse_about
 from portfolio_sync.notion_api import Notion
 from samples import HOME
 from test_syncer_stub import run_sync, settings  # noqa: F401
@@ -153,3 +153,153 @@ def test_load_content_requires_resume_field_when_pdf_exists(tmp_path):
     _, errors = load_content(tmp_path)
     assert len(errors) == 1
     assert "resume" in errors[0] and RESUME in errors[0]
+
+
+def test_validate_allows_resume_notion_page_with_pdf_and_rejects_without_pdf():
+    from portfolio_sync.content import validate
+    from samples import ALLOWED
+
+    good = parse_about(
+        "---\nheading: About Me\nlinks:\n"
+        "  - { label: Resume, notion_page: resume }\n"
+        f"resume: {RESUME}\n---\nHello.\n"
+    )
+    assert validate(Content(about=good), ALLOWED) == []
+
+    missing_pdf = parse_about(
+        "---\nheading: About Me\nlinks:\n"
+        "  - { label: Resume, notion_page: resume }\n"
+        "---\nHello.\n"
+    )
+    errors = validate(Content(about=missing_pdf), ALLOWED)
+    assert len(errors) == 1
+    assert "notion_page: resume" in errors[0]
+
+
+def test_resume_page_creates_embedded_pdf_mentions_inline_and_removes_home_file(notion_stub, settings, monkeypatch):  # noqa: F811
+    resume_page = "9" * 32
+    path = settings.repo_root / RESUME
+    path.parent.mkdir(parents=True)
+    path.write_bytes(PDF)
+    about = About(
+        "About Me",
+        ("Hi.",),
+        (
+            Link("GitHub", url="https://github.com/u"),
+            Link("Resume", notion_page="resume"),
+            Link("Email", url="mailto:u@example.com"),
+        ),
+        RESUME,
+    )
+    blocks = [
+        block("h1", "heading_2", [rich("About Me")]),
+        block("p1", "paragraph", [rich("Hi.")]),
+        block("p2", "paragraph", [rich("GitHub", link="https://github.com/u")]),
+        block("old_file", "file", type="file", name="Resume.pdf", file={"url": "https://files/old"}),
+        block("db", "child_database", title="My projects"),
+    ]
+    notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(blocks))
+    notion_stub.on("POST", r"pages", page(resume_page))
+    notion_stub.on("GET", rf"blocks/{resume_page}/children", list_response([]))
+    notion_stub.on("POST", r"file_uploads", {"id": "up1", "status": "pending"})
+    notion_stub.on("POST", r"file_uploads/up1/send", {"id": "up1", "status": "uploaded"})
+    notion_stub.on("PATCH", rf"blocks/{resume_page}/children", list_response([{"id": "pdf1"}]))
+    notion_stub.on("PATCH", r"blocks/p2", block("p2", "paragraph"))
+    notion_stub.on("DELETE", r"blocks/old_file", {})
+
+    change = _sync(settings, about)
+
+    assert "create 'Resume' page" in change.details
+    assert "add resume: Me.pdf" in change.details
+    assert "remove 1 file(s)" in change.details
+    (created_page,) = notion_stub.find("POST", r"pages")
+    assert created_page.body["parent"] == {"type": "page_id", "page_id": HOME}
+    assert created_page.body["properties"]["title"]["title"][0]["text"]["content"] == "Resume"
+    assert created_page.body["icon"] == {"type": "emoji", "emoji": "📋"}
+    (append_pdf,) = notion_stub.find("PATCH", rf"blocks/{resume_page}/children")
+    assert append_pdf.body["children"] == [{
+        "object": "block",
+        "type": "pdf",
+        "pdf": {"type": "file_upload", "file_upload": {"id": "up1"}},
+    }]
+    (patch_links,) = notion_stub.find("PATCH", r"blocks/p2")
+    mentions = [
+        r["mention"]["page"]["id"]
+        for r in patch_links.body["paragraph"]["rich_text"]
+        if r.get("type") == "mention"
+    ]
+    assert mentions == [resume_page]
+    assert [c.path for c in notion_stub.find("DELETE", r"blocks/.+")] == ["blocks/old_file"]
+
+
+def test_resume_page_is_idempotent_when_pdf_matches(notion_stub, settings, monkeypatch):  # noqa: F811
+    resume_page = "9" * 32
+    path = settings.repo_root / RESUME
+    path.parent.mkdir(parents=True)
+    path.write_bytes(PDF)
+    monkeypatch.setattr(Notion, "download", lambda self, url: PDF)
+    about = About(
+        "About Me",
+        ("Hi.",),
+        (
+            Link("GitHub", url="https://github.com/u"),
+            Link("Resume", notion_page="resume"),
+        ),
+        RESUME,
+    )
+    blocks = [
+        block("h1", "heading_2", [rich("About Me")]),
+        block("p1", "paragraph", [rich("Hi.")]),
+        block("p2", "paragraph", [
+            rich("GitHub", link="https://github.com/u"),
+            rich(" · "),
+            mention(resume_page, "Resume"),
+        ]),
+        block("db", "child_database", title="My projects"),
+        block(resume_page, "child_page", title="Resume"),
+    ]
+    notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(blocks))
+    notion_stub.on(
+        "GET", rf"blocks/{resume_page}/children",
+        list_response([block("pdf1", "pdf", type="file", file={"url": "https://files/resume.pdf"})]),
+    )
+
+    change = _sync(settings, about)
+
+    assert change.action == "unchanged"
+    assert notion_stub.writes() == []
+
+
+def test_resume_page_replaces_pdf_when_bytes_change(notion_stub, settings, monkeypatch):  # noqa: F811
+    resume_page = "9" * 32
+    path = settings.repo_root / RESUME
+    path.parent.mkdir(parents=True)
+    path.write_bytes(PDF)
+    monkeypatch.setattr(Notion, "download", lambda self, url: b"%PDF-1.4 old")
+    about = About("About Me", ("Hi.",), (Link("Resume", notion_page="resume"),), RESUME)
+    blocks = [
+        block("h1", "heading_2", [rich("About Me")]),
+        block("p1", "paragraph", [rich("Hi.")]),
+        block("p2", "paragraph", [mention(resume_page, "Resume")]),
+        block("db", "child_database", title="My projects"),
+        block(resume_page, "child_page", title="Resume"),
+    ]
+    notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(blocks))
+    notion_stub.on(
+        "GET", rf"blocks/{resume_page}/children",
+        list_response([block("old_pdf", "pdf", type="file", file={"url": "https://files/old.pdf"})]),
+    )
+    notion_stub.on("POST", r"file_uploads", {"id": "up2", "status": "pending"})
+    notion_stub.on("POST", r"file_uploads/up2/send", {"id": "up2", "status": "uploaded"})
+    notion_stub.on("PATCH", rf"blocks/{resume_page}/children", list_response([{"id": "new_pdf"}]))
+    notion_stub.on("DELETE", r"blocks/old_pdf", {})
+
+    change = _sync(settings, about)
+
+    assert change.details == ["replace resume: Me.pdf"]
+    assert [(c.method, c.path) for c in notion_stub.writes()] == [
+        ("POST", "file_uploads"),
+        ("POST", "file_uploads/up2/send"),
+        ("PATCH", f"blocks/{resume_page}/children"),
+        ("DELETE", "blocks/old_pdf"),
+    ]

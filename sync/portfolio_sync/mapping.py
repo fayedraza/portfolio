@@ -155,6 +155,7 @@ def about_blocks(
     target: Target,
     *,
     research_page: str | None = None,
+    resume_page: str | None = None,
     custom_emojis: dict[str, str] | None = None,
 ) -> list[tuple[str, list[dict]]]:
     blocks: list[tuple[str, list[dict]]] = [("heading_2", inline_rich_text(about.heading))]
@@ -186,6 +187,8 @@ def about_blocks(
                     page = target.projects_page
                 elif link.notion_page == "research":
                     page = research_page or target.research_page
+                elif link.notion_page == "resume":
+                    page = resume_page or target.home_page
                 else:
                     page = target.home_page
                 rich.append(page_mention(page))
