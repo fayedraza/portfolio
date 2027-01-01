@@ -20,6 +20,7 @@ from portfolio_sync.research_agent import (
     GeminiResearchAgent,
     GoogleDriveClient,
     ResearchAgentError,
+    clean_exported_markdown,
     extract_arxiv_id,
     fetch_arxiv_metadata,
     ingest_research,
@@ -140,6 +141,49 @@ def test_gemini_agent_uses_header_auth_and_parses_structured_json():
     assert seen["key"] == "gem-key-xyz"
     assert seen["body"]["generationConfig"]["responseMimeType"] == "application/json"
     assert out["key"] == "attention-is-all-you-need"
+
+
+def test_clean_exported_markdown_strips_google_docs_base64_images():
+    raw = (
+        "# Paper Notes\n\n"
+        "Main point.\n\n"
+        "![][image1]\n\n"
+        "![inline](data:image/jpeg;base64,/9j/4AAQSkZJRg==)\n\n"
+        "[image1]: <data:image/png;base64," + ("A" * 50_000) + ">\n"
+    )
+    cleaned = clean_exported_markdown(raw)
+    assert "data:image" not in cleaned
+    assert "[image1]" not in cleaned
+    assert "Main point." in cleaned
+    assert len(cleaned) < 200
+
+
+def test_gemini_agent_retries_on_timeout_and_503(monkeypatch):
+    from portfolio_sync import research_agent
+
+    sleeps: list[float] = []
+    monkeypatch.setattr(research_agent.time, "sleep", sleeps.append)
+
+    attempts = {"n": 0}
+    reply = {"key": "p", "title": "Paper", "summary": "Short.", "body": "## Notes\n\nHi."}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            raise httpx.ReadTimeout("timed out")
+        if attempts["n"] == 2:
+            return httpx.Response(503, text="overloaded")
+        return httpx.Response(200, json={
+            "candidates": [{"content": {"parts": [{"text": json.dumps(reply)}]}}]
+        })
+
+    agent = GeminiResearchAgent("k", client=_mock_client(handler), max_retries=3)
+    out = agent.draft_paper(
+        doc=DriveDoc("d1", "Doc"), doc_markdown="Notes", existing_keys=set(), existing_titles=set()
+    )
+    assert out["key"] == "p"
+    assert attempts["n"] == 3
+    assert sleeps == [1, 2]
 
 
 def test_normalize_draft_handles_collisions_and_fallbacks():

@@ -5,6 +5,7 @@ import datetime as _dt
 import json
 import re
 import sys
+import time
 import xml.etree.ElementTree as ET
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -29,6 +30,8 @@ DRIVE_API_BASE = "https://www.googleapis.com/drive/v3"
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 GOOGLE_DOC_MIME = "application/vnd.google-apps.document"
+GEMINI_RETRY_STATUSES = {429, 500, 502, 503, 504}
+MAX_DOC_CHARS = 60_000
 
 _ARXIV_ID_RE = re.compile(
     r"https?://(?:www\.)?arxiv\.org/(?:abs|pdf)/([0-9]{4}\.[0-9]{4,5}(?:v\d+)?|[a-z-]+/[0-9]{7})(?:\.pdf)?",
@@ -36,8 +39,22 @@ _ARXIV_ID_RE = re.compile(
 )
 _HTTPS_URL_RE = re.compile(r"https://[^\s)>\]\"']+")
 _NON_SLUG_RE = re.compile(r"[^a-z0-9]+")
+_DATA_IMG_REF_RE = re.compile(r"^\[[^\]]+\]:\s*<?data:image/[^>\s]+>?\s*$", re.M | re.I)
+_DATA_IMG_INLINE_RE = re.compile(r"!\[[^\]]*\]\(data:image/[^)]+\)", re.I)
+_EMPTY_IMG_REF_USE_RE = re.compile(r"!\[\]\[image\d+\]", re.I)
 
 _ATOM_NS = {"atom": "http://www.w3.org/2005/Atom"}
+
+
+def clean_exported_markdown(text: str, *, max_chars: int = MAX_DOC_CHARS) -> str:
+    """Strip giant base64 image blobs exported by Google Docs and bound input length."""
+    cleaned = _DATA_IMG_REF_RE.sub("", text)
+    cleaned = _DATA_IMG_INLINE_RE.sub("", cleaned)
+    cleaned = _EMPTY_IMG_REF_USE_RE.sub("", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
+    if len(cleaned) > max_chars:
+        cleaned = cleaned[:max_chars].rstrip() + "\n\n[truncated]"
+    return cleaned
 
 
 class ResearchAgentError(Exception):
@@ -171,7 +188,7 @@ class GoogleDriveClient:
             resp = self._get(url, params={"mimeType": "text/plain"})
         elif resp.status_code >= 400:
             raise ResearchAgentError(f"Google Drive export error {resp.status_code}: {resp.text[:300]}")
-        return resp.text.strip()
+        return clean_exported_markdown(resp.text)
 
 
 # ----------------------------------------------------------- arXiv grounding
@@ -300,15 +317,40 @@ class GeminiResearchAgent:
         model: str = DEFAULT_GEMINI_MODEL,
         *,
         client: httpx.Client | None = None,
+        max_retries: int = 3,
     ):
         self._api_key = api_key
         self.model = model
-        self._client = client or httpx.Client(timeout=60)
+        self._max_retries = max_retries
+        timeout = httpx.Timeout(connect=15.0, read=180.0, write=30.0, pool=15.0)
+        self._client = client or httpx.Client(timeout=timeout)
         self._owns_client = client is None
 
     def close(self) -> None:
         if self._owns_client:
             self._client.close()
+
+    def _post_with_retry(self, url: str, payload: dict[str, Any]) -> httpx.Response:
+        headers = {"x-goog-api-key": self._api_key, "Content-Type": "application/json"}
+        attempt = 0
+        while True:
+            try:
+                resp = self._client.post(url, headers=headers, json=payload)
+            except httpx.HTTPError as exc:
+                if attempt >= self._max_retries:
+                    raise ResearchAgentError(
+                        f"Gemini request failed ({type(exc).__name__}): {exc}"
+                    ) from exc
+                time.sleep(min(2 ** attempt, 30))
+                attempt += 1
+                continue
+            if resp.status_code in GEMINI_RETRY_STATUSES and attempt < self._max_retries:
+                time.sleep(min(2 ** attempt, 30))
+                attempt += 1
+                continue
+            if resp.status_code >= 400:
+                raise ResearchAgentError(f"Gemini API error {resp.status_code}: {resp.text[:300]}")
+            return resp
 
     def draft_paper(
         self,
@@ -326,7 +368,7 @@ class GeminiResearchAgent:
         ]
         if arxiv_meta:
             parts.append("Verified arXiv metadata:\n" + json.dumps(arxiv_meta, indent=2))
-        parts.append("User's Google Doc notes:\n---\n" + doc_markdown + "\n---")
+        parts.append("User's Google Doc notes:\n---\n" + clean_exported_markdown(doc_markdown) + "\n---")
 
         payload = {
             "systemInstruction": {"parts": [{"text": _SYSTEM_PROMPT}]},
@@ -338,13 +380,7 @@ class GeminiResearchAgent:
             },
         }
         url = f"{GEMINI_API_BASE}/models/{self.model}:generateContent"
-        resp = self._client.post(
-            url,
-            headers={"x-goog-api-key": self._api_key, "Content-Type": "application/json"},
-            json=payload,
-        )
-        if resp.status_code >= 400:
-            raise ResearchAgentError(f"Gemini API error {resp.status_code}: {resp.text[:300]}")
+        resp = self._post_with_retry(url, payload)
         data = resp.json()
         try:
             text = data["candidates"][0]["content"]["parts"][0]["text"]
