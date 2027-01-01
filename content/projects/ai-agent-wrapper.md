@@ -9,7 +9,6 @@ dates:
 language: Python
 topics: [AI agents, Web]
 github: https://github.com/your-username/ai-agent-wrapper
-writeup_title: "AI Agent Wrapper: Bridging CLI and Chat Workflows"
 manage_subpages: false
 ---
 ## What is it?
