@@ -97,6 +97,15 @@ def test_append_children_chunks_by_100_and_chains_after(fake_notion):
     assert len(second.body["children"]) == 50 and second.body["after"] == "new0-99"
 
 
+def test_append_children_supports_position_start(fake_notion):
+    fake_notion.add("PATCH", "blocks/parent/children", (200, {"object": "list", "results": [{"id": "top"}]}))
+    blocks = [{"type": "paragraph", "paragraph": {"rich_text": []}}]
+    Notion(TOKEN, VERSION).append_children("parent", blocks, position={"type": "start"})
+    (req,) = fake_notion.calls("PATCH", "blocks/parent/children")
+    assert req.body["position"] == {"type": "start"}
+    assert "after" not in req.body
+
+
 def test_archive_page_only_sets_archived(fake_notion):
     fake_notion.add("PATCH", "pages/p9", (200, {"object": "page", "id": "p9", "archived": True}))
     Notion(TOKEN, VERSION).archive_page("p9")

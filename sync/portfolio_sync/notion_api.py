@@ -128,15 +128,24 @@ class Notion:
             body={"parent": {"type": "page_id", "page_id": parent_page_id}},
         )
 
-    def append_children(self, block_id: str, children: list[dict], *, after: str | None = None) -> list[dict]:
+    def append_children(
+        self,
+        block_id: str,
+        children: list[dict],
+        *,
+        after: str | None = None,
+        position: dict | None = None,
+    ) -> list[dict]:
         created: list[dict] = []
         for i in range(0, len(children), MAX_CHILDREN_PER_CALL):
             body: dict[str, Any] = {"children": children[i:i + MAX_CHILDREN_PER_CALL]}
             if after:
                 body["after"] = after
+            elif position and i == 0:
+                body["position"] = position
             results = self._call("PATCH", f"blocks/{block_id}/children", body=body).get("results", [])
             created += results
-            if after and results:
+            if (after or position) and results:
                 after = results[-1]["id"]
         return created
 

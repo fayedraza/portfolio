@@ -136,14 +136,26 @@ def test_validate_rejects_resume_in_links():
     from portfolio_sync.content import validate
     from samples import ALLOWED
 
-    about = parse_about(
+    for bad_url in (
+        "https://github.com/u/repo/blob/main/content/resume/Me.pdf",
+        "https://raw.githubusercontent.com/u/repo/main/content/resume/Me.pdf",
+        "https://fayedraza.github.io/portfolio/resume",
+    ):
+        about = parse_about(
+            "---\nheading: About Me\nlinks:\n"
+            f"  - {{ label: Resume, url: '{bad_url}' }}\n"
+            "---\nHello.\n"
+        )
+        errors = validate(Content(about=about), ALLOWED)
+        assert len(errors) == 1
+        assert "Resume" in errors[0]
+
+    good = parse_about(
         "---\nheading: About Me\nlinks:\n"
-        "  - { label: Resume, url: 'https://github.com/u/repo/blob/main/content/resume/Me.pdf' }\n"
+        "  - { label: Resume, url: 'https://fayedraza.github.io/portfolio/Me.pdf' }\n"
         "---\nHello.\n"
     )
-    errors = validate(Content(about=about), ALLOWED)
-    assert len(errors) == 1
-    assert "Resume" in errors[0] and "resume:" in errors[0]
+    assert validate(Content(about=good), ALLOWED) == []
 
 
 def test_load_content_requires_resume_field_when_pdf_exists(tmp_path):
@@ -302,4 +314,29 @@ def test_resume_page_replaces_pdf_when_bytes_change(notion_stub, settings, monke
         ("POST", "file_uploads/up2/send"),
         ("PATCH", f"blocks/{resume_page}/children"),
         ("DELETE", "blocks/old_pdf"),
+    ]
+
+
+def test_direct_pdf_resume_link_archives_unused_resume_child_page(notion_stub, settings):  # noqa: F811
+    old_resume_page = "9" * 32
+    about = About(
+        "About Me",
+        ("Hi.",),
+        (Link("Resume", url="https://fayedraza.github.io/portfolio/Me.pdf", icon="📋"),),
+    )
+    blocks = [
+        block("h1", "heading_2", [rich("About Me")]),
+        block("p1", "paragraph", [rich("Hi.")]),
+        block("p2", "paragraph", [rich("📋 "), rich("Resume", link="https://fayedraza.github.io/portfolio/Me.pdf")]),
+        block("db", "child_database", title="My projects"),
+        block(old_resume_page, "child_page", title="Resume"),
+    ]
+    notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(blocks))
+    notion_stub.on("PATCH", rf"pages/{old_resume_page}", page(old_resume_page))
+
+    change = _sync(settings, about)
+
+    assert change.details == ["archive unused 'Resume' page"]
+    assert [(c.method, c.path, c.body) for c in notion_stub.writes()] == [
+        ("PATCH", f"pages/{old_resume_page}", {"archived": True}),
     ]

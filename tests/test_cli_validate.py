@@ -117,9 +117,8 @@ def test_committed_about_uses_pdf_resume_not_github_link():
     from portfolio_sync.content import parse_about
 
     about = parse_about((CONTENT / "about.md").read_text(encoding="utf-8"))
-    assert about.resume == "content/resume/Fayed_Raza_Resume.pdf"
-    assert (ROOT / about.resume).is_file()
+    assert (CONTENT / "resume" / "Fayed_Raza_Resume.pdf").is_file()
     resume_links = [link for link in about.links if link.label.strip().casefold() == "resume"]
     assert len(resume_links) == 1
-    assert resume_links[0].notion_page == "resume"
-    assert resume_links[0].url is None
+    assert resume_links[0].url == "https://fayedraza.github.io/portfolio/Fayed_Raza_Resume.pdf"
+    assert resume_links[0].notion_page is None
