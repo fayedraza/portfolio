@@ -5,6 +5,7 @@ import re
 
 MAX_TEXT = 2000
 _INLINE = re.compile(r"\*\*(.+?)\*\*|\[([^\]]+)\]\((https?://[^)\s]+)\)")
+_CUSTOM_EMOJI = re.compile(r"^:([A-Za-z0-9_-]+):$")
 
 
 def text_runs(content: str, *, bold: bool = False, link: str | None = None) -> list[dict]:
@@ -45,6 +46,18 @@ def page_mention(page_id: str) -> dict:
     return {"type": "mention", "mention": {"type": "page", "page": {"id": page_id}}}
 
 
+def custom_emoji_name(icon: str | None) -> str | None:
+    """Return the workspace custom emoji name for ':name:', else None."""
+    if not icon:
+        return None
+    match = _CUSTOM_EMOJI.match(icon.strip())
+    return match.group(1) if match else None
+
+
+def custom_emoji_mention(emoji_id: str) -> dict:
+    return {"type": "mention", "mention": {"type": "custom_emoji", "custom_emoji": {"id": emoji_id}}}
+
+
 def mentioned_page_id(run: dict) -> str | None:
     if run.get("type") != "mention":
         return None
@@ -52,6 +65,15 @@ def mentioned_page_id(run: dict) -> str | None:
     if mention.get("type") != "page":
         return None
     return (mention.get("page") or {}).get("id", "").replace("-", "").lower() or None
+
+
+def mentioned_custom_emoji_id(run: dict) -> str | None:
+    if run.get("type") != "mention":
+        return None
+    mention = run.get("mention") or {}
+    if mention.get("type") != "custom_emoji":
+        return None
+    return (mention.get("custom_emoji") or {}).get("id", "").replace("-", "").lower() or None
 
 
 def to_plain(rich: list[dict] | None) -> str:
@@ -65,12 +87,16 @@ def to_plain(rich: list[dict] | None) -> str:
 
 
 def signature(rich: list[dict] | None) -> tuple:
-    """Comparable form of rich text: text runs (merged), links, bold and page mentions."""
+    """Comparable form of rich text: text runs (merged), links, bold, page and custom emoji mentions."""
     sig: list[tuple] = []
     for run in rich or []:
         page_id = mentioned_page_id(run)
         if page_id:
             sig.append(("m", page_id))
+            continue
+        emoji_id = mentioned_custom_emoji_id(run)
+        if emoji_id:
+            sig.append(("ce", emoji_id))
             continue
         if run.get("type") == "mention":
             sig.append(("m?", run.get("plain_text", "")))

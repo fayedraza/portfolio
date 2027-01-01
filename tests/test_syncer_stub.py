@@ -8,7 +8,7 @@ from notion_stub import (
 )
 from portfolio_sync.changes import ChangeSet, full_changeset
 from portfolio_sync.config import Settings, Target
-from portfolio_sync.content import About, Content, parse_career
+from portfolio_sync.content import About, Content, Link, parse_career
 from portfolio_sync.mapping import career_properties, project_properties
 from portfolio_sync.notion_api import Notion
 from portfolio_sync.report import Report
@@ -235,6 +235,60 @@ def test_about_appends_new_paragraph_after_last_managed_block(notion_stub, setti
     (write,) = notion_stub.writes()
     assert write.body["after"] == "p1"
     assert write.body["children"][0]["paragraph"]["rich_text"][0]["text"]["content"] == "Second paragraph."
+
+
+def test_about_resolves_custom_emojis_and_warns_when_missing(notion_stub, settings):
+    gh_id = "45ce454c-d427-4f53-9489-e5d0f3d1db6b"
+    about = About(
+        "About me",
+        ("I build things.",),
+        (
+            Link("GitHub", url="https://github.com/u", icon=":github:"),
+            Link("LinkedIn", url="https://www.linkedin.com/in/u", icon=":linkedin:"),
+        ),
+    )
+    notion_stub.on("GET", r"custom_emojis", list_response([{"id": gh_id, "name": "github", "url": "https://img"}]))
+    notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(_home_blocks("I build things.", "Old links")))
+    notion_stub.on("PATCH", r"blocks/p2", block("p2", "paragraph"))
+
+    report = run_sync(settings, Content(about=about), ChangeSet(about=True))
+
+    assert report.errors == []
+    assert any(":linkedin:" in w for w in report.warnings)
+    (write,) = notion_stub.writes()
+    runs = write.body["paragraph"]["rich_text"]
+    assert runs[0] == {"type": "mention", "mention": {"type": "custom_emoji", "custom_emoji": {"id": gh_id}}}
+    assert runs[2]["text"] == {"content": "GitHub", "link": {"url": "https://github.com/u"}}
+    assert runs[4]["text"] == {"content": "LinkedIn", "link": {"url": "https://www.linkedin.com/in/u"}}
+
+
+def test_about_custom_emoji_is_idempotent_when_notion_matches(notion_stub, settings):
+    gh_id = "45ce454c-d427-4f53-9489-e5d0f3d1db6b"
+    about = About("About me", ("I build things.",), (Link("GitHub", url="https://github.com/u", icon=":github:"),))
+    existing_links = block("p2", "paragraph", [
+        {
+            "type": "mention",
+            "mention": {"type": "custom_emoji", "custom_emoji": {"id": gh_id, "name": "github", "url": "https://img"}},
+            "plain_text": ":github:",
+        },
+        rich(" "),
+        rich("GitHub", link="https://github.com/u"),
+    ])
+    blocks = [
+        block("h1", "heading_2", [rich("About me")]),
+        block("p1", "paragraph", [rich("I build things.")]),
+        existing_links,
+        block("db", "child_database", title="My projects"),
+    ]
+    notion_stub.on("GET", r"custom_emojis", list_response([{"id": gh_id, "name": "github", "url": "https://img"}]))
+    notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(blocks))
+
+    report = run_sync(settings, Content(about=about), ChangeSet(about=True))
+
+    assert report.errors == []
+    assert report.warnings == []
+    assert report.changes[0].action == "unchanged"
+    assert notion_stub.writes() == []
 
 
 def test_one_failing_entity_does_not_stop_the_others(notion_stub, settings):

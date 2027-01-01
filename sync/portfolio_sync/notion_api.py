@@ -31,10 +31,12 @@ class Notion:
                 time.sleep(min(2 ** attempt, 30))
                 attempt += 1
 
-    def _paginate(self, method: str, path: str) -> Iterator[dict]:
+    def _paginate(self, method: str, path: str, *, extra: dict[str, Any] | None = None) -> Iterator[dict]:
         cursor = None
         while True:
             params: dict[str, Any] = {"page_size": 100}
+            if extra:
+                params.update(extra)
             if cursor:
                 params["start_cursor"] = cursor
             if method == "GET":
@@ -55,6 +57,10 @@ class Notion:
 
     def retrieve_page(self, page_id: str) -> dict:
         return self._call("GET", f"pages/{page_id}")
+
+    def list_custom_emojis(self, name: str | None = None) -> list[dict]:
+        extra = {"name": name} if name else None
+        return list(self._paginate("GET", "custom_emojis", extra=extra))
 
     def download(self, url: str) -> bytes:
         """Fetch a Notion-hosted file from its signed URL. Never send the token there."""
