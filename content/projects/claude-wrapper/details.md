@@ -3,13 +3,13 @@ title: "Claude Wrapper in Detail: Results and Lessons"
 ---
 **Four apps. One control tower. Something new broke every time.**
 
-Here's what I built with Claude Wrapper, what went wrong along the way, and what each app taught me.
+Here's what I built with AI Agent Wrapper (originally built as Claude Wrapper), what went wrong along the way, and what each app taught me.
 
 <!-- The table of contents sits here in Notion. -->
 
 ## Results
 
-Each project was planned, written and pushed to GitHub with Claude Wrapper, in this order. The code is as the agents wrote it, problems included.
+Each project was planned, written and pushed to GitHub with AI Agent Wrapper, in this order. The code is as the agents wrote it, problems included.
 
 | Order | Project | What I asked for | What went wrong | How it stands |
 |---|---|---|---|---|
@@ -67,10 +67,11 @@ Three decisions shaped it most:
 - **One control tower.** A single orchestrator decides when each agent starts. Agents never start or direct each other, so there is one place to look when something goes wrong.
 - **Progress is saved before the next agent starts.** An agent that depends on another waits until that one's result is stored. A run can be reopened, and an unfinished one resumed from the agents that finished.
 - **Agents propose, the app writes.** Agents never edit project files or run Git. They reply with complete files, and the app writes and pushes only what the person confirmed.
+- **Established planning methods.** Beyond basic task decomposition, the app supports structured framework methods like **BMad** — drafting an editable spec with stories, acceptance criteria and capabilities before planning the agents — which makes runs much more predictable and useful on real projects.
 
 ## What broke
 
-I tested Claude Wrapper by building real projects with it, one after another. Each one showed me something new to fix, and most of these problems got past every automated test first.
+I tested AI Agent Wrapper by building real projects with it, one after another. Each one showed me something new to fix, and most of these problems got past every automated test first.
 
 ### 1st: teaching-assistant
 
@@ -89,10 +90,10 @@ I tested Claude Wrapper by building real projects with it, one after another. Ea
 
 ### 4th: home-search
 
-- **The app worked, but its automated tests couldn't run.** My fix for the first project's grading problem suited Python projects but not this JavaScript one, so the testing tools wouldn't install. I've corrected home-search, and fixed the instructions in Claude Wrapper that caused it.
+- **The app worked, but its automated tests couldn't run.** My fix for the first project's grading problem suited Python projects but not this JavaScript one, so the testing tools wouldn't install. I've corrected home-search, and fixed the instructions in AI Agent Wrapper that caused it.
 - **Adding a feature worked.** In a second run, I asked for rent search on top of the existing app. The agents built on what was there, and the tests grew from 32 to 58.
 
-The [full post-mortems](https://github.com/fayedraza/claude-wrapper/blob/main/docs/post-mortems.md) cover the cause of each, why it wasn't caught and what changed.
+The [full post-mortems](https://github.com/fayedraza/ai-agent-wrapper/blob/main/docs/post-mortems.md) cover the cause of each, why it wasn't caught and what changed.
 
 ## What I learned
 
@@ -108,14 +109,15 @@ How many tokens tool calls use. I assumed writing code would use the most. Inste
 
 ### What I'd do differently
 
-I'd treat token estimation as a prediction problem from the start. Today it's a fixed formula, based on 19 real runs, and it doesn't learn from new ones. It's weakest on tool calls, because it's hard to know in advance how many an agent will make.
+I'd treat token estimation as a prediction problem from the start. Today it's a fixed formula, based on 19 real runs on a single model, and it doesn't learn from new ones. It's weakest on tool calls, because it's hard to know in advance how many an agent will make.
 
-I'd record every run from day one, then train a **regression model** to predict tokens, cost and time. The features are still to be decided, but the new runs point to the number of tool calls, questions and files an agent handles. It would predict a likely range instead of a single number, and I'd keep it only if it beat the formula on new runs.
+Now that AI Agent Wrapper supports **all models**, a fixed formula breaks down even faster: different models have very different token usage strategies (reasoning tokens, verbosity, caching and how aggressively they call tools), which directly affects both token volume and final price. I'd record every run from day one and train a **regression model** to predict tokens, cost and time across models — using features like the chosen model, tool calls, questions and files an agent handles. It would predict a likely range instead of a single number, and I'd keep it only if it beat the formula on new runs.
 
 ## What's next
 
-- **Test with other models.** The app is meant to work with any model. Today it connects only to Claude models, and every run in the tables above used Claude Opus 5.5.
-- **Try a regression model for the estimates.** It would predict tokens, cost and time from past runs. The features are to be decided, and it needs more runs to learn from first.
+- **Take a heavier look at regression models for multi-model estimates.** Supporting all models means each provider uses tokens differently and prices them differently. Collecting runs across providers and training a model-aware regression model is essential for accurate token, cost and time predictions.
+- **Support smaller updates cleanly.** Full task decomposition and **BMad** are great starting points for new projects and major features, but they add unnecessary overhead when you only want a quick fix or small change. Adding a dedicated, lighter-weight flow for smaller updates is a key next feature.
+- **Benchmark more runs across models and frameworks.** Every run in the tables above used Claude Opus 5.5; next is gathering real run data across other providers and BMad spec-first runs to see where cost and quality diverge.
 - **Make the choice of tools more dependable,** by doing more runs on different kinds of projects to see what works and what doesn't:
   - **Trusted servers first.** The app already offers only companies' official MCP servers. I want to check that it reliably picks the best one for the task.
   - **A custom server when there's no trusted one.** The app already builds one with FastMCP around the service's API. I want to confirm that it does so whenever it should, and only then.
