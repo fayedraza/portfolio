@@ -45,6 +45,8 @@ ABOUT_STOP_TYPES = {"child_database", "child_page"}
 MASS_ARCHIVE_LIMIT = 3
 LINKED_WRITEUP_PREFIX = "Full write-up:"
 RESUME_LABEL = "Resume"  # shown on the page instead of the file name
+RESUME_PAGE_TITLE = "Resume"
+RESUME_PAGE_ICON = "📋"
 RESEARCH_PAGE_TITLE = "Paper Reviews"
 RESEARCH_PAGE_LEGACY_TITLES = ("Research Papers",)
 RESEARCH_PAGE_ICON = "📄"
@@ -52,6 +54,7 @@ RESEARCH_PAGE_INTRO = (
     "Notes and reviews of research papers by other authors that I've read and described in my own words."
 )
 _PENDING_RESEARCH_PAGE = "new-research-page"
+_PENDING_RESUME_PAGE = "new-resume-page"
 
 
 class SyncError(Exception):
@@ -119,6 +122,7 @@ class Syncer:
         self._legacy_parent_unreadable: bool = False
         self._research_page: str | None = None
         self._research_pages_cache: dict[str, str] | None = None
+        self._resume_page: str | None = None
         self._custom_emojis: dict[str, str] | None = None
 
     # ------------------------------------------------------------------ run
@@ -383,6 +387,63 @@ class Syncer:
         self._research_pages_cache = {}
         return self._research_page, True, False
 
+    def _resolve_resume_page(self, *, create: bool) -> tuple[str | None, bool]:
+        """Find or create the 'Resume' child page directly under the home page."""
+        if self._resume_page is not None:
+            return self._resume_page, False
+        found = self._find_child_page(self.target.home_page, RESUME_PAGE_TITLE)
+        if found is not None:
+            page_id, _ = found
+            self._resume_page = page_id
+            return page_id, False
+        if not create:
+            return None, False
+        if self.dry_run:
+            return None, True
+        created = self.notion.create_child_page(
+            self.target.home_page,
+            plain_rich_text(RESUME_PAGE_TITLE),
+            icon=emoji_icon(RESUME_PAGE_ICON),
+        )
+        self._resume_page = created["id"]
+        return self._resume_page, True
+
+    def _sync_resume_page(self, page_id: str | None, details: list[str]) -> None:
+        """Keep the 'Resume' page containing the uploaded PDF as an embedded pdf block."""
+        resume = self.content.about.resume
+        if not resume:
+            return
+        path = self.settings.repo_root / resume
+        if page_id is None:  # dry_run creating a brand-new Resume page
+            details.append(f"add resume: {path.name}")
+            return
+        existing = self.notion.children(page_id)
+        pdfs = [b for b in existing if b.get("type") == "pdf"]
+        others = [b for b in existing if b.get("type") != "pdf"]
+        kept = None
+        data = path.read_bytes()
+        for block in pdfs:
+            hosted = (block.get("pdf") or {}).get("file") or {}
+            if hosted.get("url") and self.notion.download(hosted["url"]) == data:
+                kept = block
+                break
+        old_blocks = [b for b in pdfs if b is not kept] + others
+        if kept is None:
+            details.append(f"{'replace' if pdfs else 'add'} resume: {path.name}")
+        elif old_blocks:
+            details.append(f"remove {len(old_blocks)} extra block(s) from '{RESUME_PAGE_TITLE}' page")
+        if self.dry_run:
+            return
+        if kept is None:
+            pdf_block = {
+                "object": "block",
+                "type": "pdf",
+                "pdf": {"type": "file_upload", "file_upload": {"id": self.notion.upload_pdf(path)}},
+            }
+            self.notion.append_children(page_id, [pdf_block])
+        for block in old_blocks:
+            self.notion.delete_block(block["id"])
+
     def _research_pages(self, research_page_id: str) -> dict[str, str]:
         """Child pages under 'Research Papers', as {title: page id}."""
         if self._research_pages_cache is None:
@@ -432,6 +493,9 @@ class Syncer:
         research_page_id: str | None = None
         research_created = False
         research_moved = False
+        uses_resume_page = any(link.notion_page == "resume" for link in about.links)
+        resume_page_id: str | None = None
+        resume_created = False
         try:
             if any(link.notion_page == "projects" for link in about.links):
                 projects_moved = self._ensure_projects_under_home()
@@ -444,6 +508,8 @@ class Syncer:
                             f"{self._projects_parent} is in trash; restore it from Notion Trash and rerun"
                         )
                     research_page_id = _PENDING_RESEARCH_PAGE
+            if uses_resume_page:
+                resume_page_id, resume_created = self._resolve_resume_page(create=True)
         finally:
             self._rearchive_legacy_parent()
         custom_names = [n for link in about.links if (n := custom_emoji_name(link.icon))]
@@ -455,7 +521,13 @@ class Syncer:
             pre.append(block)
         files = [b for b in pre if b.get("type") == "file"]
         pre = [b for b in pre if b.get("type") != "file"]
-        desired = about_blocks(about, self.target, research_page=research_page_id, custom_emojis=custom_emojis)
+        desired = about_blocks(
+            about,
+            self.target,
+            research_page=research_page_id,
+            resume_page=resume_page_id or (_PENDING_RESUME_PAGE if uses_resume_page else None),
+            custom_emojis=custom_emojis,
+        )
 
         def rich_of(block: dict) -> list[dict]:
             return (block.get(block.get("type"), {}) or {}).get("rich_text", [])
@@ -474,6 +546,8 @@ class Syncer:
             f"{btype} {pre.index(block) + 1}: '{_short(to_plain(rich_of(block)))}' → '{_short(to_plain(rich))}'"
             for block, (btype, rich) in updates
         ]
+        if resume_created:
+            details.insert(0, f"create '{RESUME_PAGE_TITLE}' page")
         if research_moved:
             details.insert(0, f"move '{RESEARCH_PAGE_TITLE}' page under home page")
         if research_created:
@@ -484,15 +558,21 @@ class Syncer:
             details.append(f"remove {len(deletes)} block(s)")
         if creates:
             details.append(f"add {len(creates)} block(s)")
-        upload, old_files = self._resume_plan(files)
-        kept = next((b for b in files if b not in old_files), None)
-        rename = kept is not None and not _has_resume_label(kept)
-        if upload:
-            details.append(f"{'replace' if old_files else 'add'} resume: {upload.name}")
-        elif old_files:
-            details.append(f"remove {len(old_files)} file(s)")
-        if rename:
-            details.append(f"rename resume: {_file_name(kept) or '(no name)'} → {RESUME_LABEL}")
+        if uses_resume_page:
+            upload, old_files, rename = None, files, False
+            if old_files:
+                details.append(f"remove {len(old_files)} file(s)")
+            self._sync_resume_page(resume_page_id, details)
+        else:
+            upload, old_files = self._resume_plan(files)
+            kept = next((b for b in files if b not in old_files), None)
+            rename = kept is not None and not _has_resume_label(kept)
+            if upload:
+                details.append(f"{'replace' if old_files else 'add'} resume: {upload.name}")
+            elif old_files:
+                details.append(f"remove {len(old_files)} file(s)")
+            if rename:
+                details.append(f"rename resume: {_file_name(kept) or '(no name)'} → {RESUME_LABEL}")
         if not self.dry_run:
             last_id = pre[n - 1]["id"] if n else None
             for block, (btype, rich) in updates:

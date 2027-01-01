@@ -14,7 +14,7 @@ PROJECTS_DIR = "content/projects"
 RESEARCH_DIR = "content/research"
 RESUME_DIR = "content/resume"
 MAX_RESUME_BYTES = 5 * 1024 * 1024  # Notion's limit per file on free workspaces
-LINK_TARGETS = ("projects", "research")
+LINK_TARGETS = ("projects", "research", "resume")
 OPTION_KINDS = ("status", "language", "topic", "type")
 
 ABOUT_FIELDS = frozenset({"heading", "links", "resume"})
@@ -510,10 +510,15 @@ def validate(content: Content, allowed: dict[str, list[str]]) -> list[str]:
 
     if content.about:
         for link in content.about.links:
-            if link.label.strip().casefold() == "resume":
+            if link.label.strip().casefold() == "resume" and link.notion_page != "resume":
                 errors.append(
-                    f"{ABOUT_PATH}: 'Resume' must be uploaded as a PDF via the 'resume:' field "
-                    f"(in {RESUME_DIR}/), not linked under 'links:'."
+                    f"{ABOUT_PATH}: 'Resume' must use 'notion_page: resume' backed by the 'resume:' PDF field "
+                    f"(in {RESUME_DIR}/), not an external URL."
+                )
+            if link.notion_page == "resume" and not content.about.resume:
+                errors.append(
+                    f"{ABOUT_PATH}: link with 'notion_page: resume' requires 'resume:' pointing to a PDF "
+                    f"in {RESUME_DIR}/."
                 )
 
     for p in content.projects.values():

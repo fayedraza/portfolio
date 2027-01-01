@@ -8,6 +8,8 @@ links:
   notion_page: projects
 - label: Paper Reviews
   notion_page: research
+- label: Resume
+  notion_page: resume
 - label: LinkedIn
   icon: ":linkedin:"
   url: https://www.linkedin.com/in/fayed-raza

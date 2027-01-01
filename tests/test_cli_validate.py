@@ -119,4 +119,7 @@ def test_committed_about_uses_pdf_resume_not_github_link():
     about = parse_about((CONTENT / "about.md").read_text(encoding="utf-8"))
     assert about.resume == "content/resume/Fayed_Raza_Resume.pdf"
     assert (ROOT / about.resume).is_file()
-    assert all(link.label.strip().casefold() != "resume" for link in about.links)
+    resume_links = [link for link in about.links if link.label.strip().casefold() == "resume"]
+    assert len(resume_links) == 1
+    assert resume_links[0].notion_page == "resume"
+    assert resume_links[0].url is None
