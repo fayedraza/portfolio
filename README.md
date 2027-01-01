@@ -22,6 +22,38 @@ content/  ──(PR + merge to main)──►  GitHub workflow ──► staging
 
 ---
 
+## Sync Pipeline Diagram
+
+The following diagram illustrates the complete step-by-step sync workflow from local authoring through validation, staging deployment, and production promotion:
+
+```mermaid
+flowchart TD
+    subgraph Local ["Local Environment"]
+        A[Edit Content: Markdown & YAML] --> B["portfolio-sync validate"]
+        B --> C["portfolio-sync plan / sync --target staging"]
+    end
+
+    subgraph CI ["GitHub Actions Workflow (.github/workflows/notion-sync.yml)"]
+        D["1. validate Job\n(Unit Tests + Schema Check)"] --> E["2. stage Job\n(Syncs to Private Staging Copy)"]
+        E --> F["3. promote Job\n(Requires GitHub Environment Approval)"]
+    end
+
+    subgraph Notion ["Notion Workspace"]
+        G[Private Staging Copy]
+        H[Live Production Page]
+    end
+
+    Local -- "PR / Merge to main" --> CI
+    E -.-> G
+    F -.->|"User Approves PR/Deploy"| H
+
+    style Local fill:#f9f,stroke:#333,stroke-width:2px
+    style CI fill:#bbf,stroke:#333,stroke-width:2px
+    style Notion fill:#bfb,stroke:#333,stroke-width:2px
+```
+
+---
+
 ## Contents
 
 1. [Repo layout](#repo-layout)
@@ -360,3 +392,4 @@ The sync never touches:
 | Agent can't read Notion | In Claude Code run `/mcp` and authenticate `notion` |
 | Agent can't trigger production | Run `gh auth login`, or use **Actions → Run workflow** on GitHub |
 | "Promote to production" was skipped | `notion/production` already includes that commit. There was nothing new to publish |
+
