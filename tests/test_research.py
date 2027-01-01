@@ -276,9 +276,9 @@ def test_about_sync_removes_legacy_home_backlinks_from_projects_and_research(not
     home_blocks[2] = block("p2", "paragraph", [
         rich("GitHub", link="https://github.com/u", bold=True),
         rich(" · "),
-        mention(PROJECTS, "Projects"),
+        mention(PROJECTS, "Projects", color="gray"),
         rich(" · "),
-        mention(RESEARCH_PAGE, RESEARCH_PAGE_TITLE),
+        mention(RESEARCH_PAGE, RESEARCH_PAGE_TITLE, color="gray"),
         rich(" · "),
         rich("Resume", link="https://github.com/u/r.pdf", bold=True),
     ])
@@ -317,9 +317,9 @@ def test_about_sync_reuses_configured_research_page_without_writes(notion_stub, 
     home_blocks[2] = block("p2", "paragraph", [
         rich("GitHub", link="https://github.com/u", bold=True),
         rich(" · "),
-        mention(PROJECTS, "Projects"),
+        mention(PROJECTS, "Projects", color="gray"),
         rich(" · "),
-        mention(RESEARCH_PAGE, RESEARCH_PAGE_TITLE),
+        mention(RESEARCH_PAGE, RESEARCH_PAGE_TITLE, color="gray"),
         rich(" · "),
         rich("Resume", link="https://github.com/u/r.pdf", bold=True),
     ])
@@ -340,9 +340,9 @@ def test_about_sync_renames_legacy_research_papers_page_to_paper_reviews(notion_
     home_blocks[2] = block("p2", "paragraph", [
         rich("GitHub", link="https://github.com/u", bold=True),
         rich(" · "),
-        mention(PROJECTS, "Projects"),
+        mention(PROJECTS, "Projects", color="gray"),
         rich(" · "),
-        mention(RESEARCH_PAGE, "Research Papers"),
+        mention(RESEARCH_PAGE, "Research Papers", color="gray"),
         rich(" · "),
         rich("Resume", link="https://github.com/u/r.pdf", bold=True),
     ])

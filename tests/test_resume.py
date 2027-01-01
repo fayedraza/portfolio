@@ -265,7 +265,7 @@ def test_resume_page_is_idempotent_when_pdf_matches(notion_stub, settings, monke
         block("p2", "paragraph", [
             rich("GitHub", link="https://github.com/u", bold=True),
             rich(" · "),
-            mention(resume_page, "Resume"),
+            mention(resume_page, "Resume", color="gray"),
         ]),
         block("db", "child_database", title="My projects"),
         block(resume_page, "child_page", title="Resume"),
@@ -292,7 +292,7 @@ def test_resume_page_replaces_pdf_when_bytes_change(notion_stub, settings, monke
     blocks = [
         block("h1", "heading_2", [rich("About Me")]),
         block("p1", "paragraph", [rich("Hi.")]),
-        block("p2", "paragraph", [mention(resume_page, "Resume")]),
+        block("p2", "paragraph", [mention(resume_page, "Resume", color="gray")]),
         block("db", "child_database", title="My projects"),
         block(resume_page, "child_page", title="Resume"),
     ]

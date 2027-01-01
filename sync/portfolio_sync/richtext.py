@@ -42,8 +42,11 @@ def inline_rich_text(md: str) -> list[dict]:
     return out
 
 
-def page_mention(page_id: str) -> dict:
-    return {"type": "mention", "mention": {"type": "page", "page": {"id": page_id}}}
+def page_mention(page_id: str, *, color: str | None = None) -> dict:
+    run: dict = {"type": "mention", "mention": {"type": "page", "page": {"id": page_id}}}
+    if color:
+        run["annotations"] = {"color": color}
+    return run
 
 
 def custom_emoji_name(icon: str | None) -> str | None:
@@ -92,7 +95,8 @@ def signature(rich: list[dict] | None) -> tuple:
     for run in rich or []:
         page_id = mentioned_page_id(run)
         if page_id:
-            sig.append(("m", page_id))
+            color = (run.get("annotations") or {}).get("color") or "default"
+            sig.append(("m", page_id) if color == "default" else ("m", page_id, color))
             continue
         emoji_id = mentioned_custom_emoji_id(run)
         if emoji_id:

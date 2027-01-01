@@ -124,11 +124,11 @@ def rich(text: str, link: str | None = None, bold: bool = False) -> dict:
     }
 
 
-def mention(page_id: str, plain_text: str = "Linked page") -> dict:
+def mention(page_id: str, plain_text: str = "Linked page", *, color: str = "default") -> dict:
     return {
         "type": "mention",
         "mention": {"type": "page", "page": {"id": page_id}},
-        "annotations": {"bold": False},
+        "annotations": {"bold": False, "color": color},
         "plain_text": plain_text,
         "href": f"https://www.notion.so/{page_id}",
     }
