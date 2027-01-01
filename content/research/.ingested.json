@@ -1,0 +1,16 @@
+{
+  "11fN39Jk_zu9LTQ07CnBu7uHntZhdQYUJR-p9dcVcm8s": {
+    "doc_name": "Delta Lake ACID Table",
+    "doc_url": "https://docs.google.com/document/d/11fN39Jk_zu9LTQ07CnBu7uHntZhdQYUJR-p9dcVcm8s/edit?usp=drivesdk",
+    "ingested_at": "2027-01-01T06:36:17+00:00",
+    "key": "delta-lake-acid-storage",
+    "title": "Delta Lake: High-Performance ACID Table Storage over Cloud Object Stores"
+  },
+  "1paW4dych55Jx5b08vj_cgaenqFmG9aXxIhLccIQ6w9U": {
+    "doc_name": "KV Cache Optimization",
+    "doc_url": "https://docs.google.com/document/d/1paW4dych55Jx5b08vj_cgaenqFmG9aXxIhLccIQ6w9U/edit?usp=drivesdk",
+    "ingested_at": "2027-01-01T06:36:17+00:00",
+    "key": "pagedattention-vllm",
+    "title": "Efficient Memory Management for Large Language Model Serving with PagedAttention"
+  }
+}
