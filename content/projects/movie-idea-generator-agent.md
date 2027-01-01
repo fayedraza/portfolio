@@ -29,7 +29,7 @@ It's a small project in two parts: the idea generator, which is built as a termi
 
 ## How It Works?
 
-![How a prompt becomes a movie idea](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-diagram.png)
+![How a prompt moves through the three sequential agents and how the separate Recommender API works](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-diagram.png)
 
 ### 1. Describe What You Want
 
@@ -54,6 +54,10 @@ You get the genres, both recommendations, and the movie idea together. If a requ
 The API doesn't use an AI model. It turns genre names into word counts, compares each requested genre against each item's genres using cosine similarity (a standard way to measure how alike two pieces of text are), and sums the best matches to pick the closest title.
 
 Its catalog is a small sample of three movies and three books, enough to show the method.
+
+## Example Walkthrough
+
+![Illustrative walkthrough of a prompt through the three agents and a sample Recommender API call](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-example.png)
 
 ## How It Changed?
 
