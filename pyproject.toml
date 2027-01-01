@@ -9,6 +9,7 @@ description = "Sync a Notion portfolio page from content/ in this repo."
 readme = { text = "Run `portfolio-sync --help`.", content-type = "text/markdown" }
 requires-python = ">=3.10"
 dependencies = [
+    "httpx>=0.23,<1",
     "notion-client>=2.7,<3",
     "PyYAML>=6,<7",
     "python-dotenv>=1,<2",
@@ -17,6 +18,10 @@ dependencies = [
 [project.optional-dependencies]
 # Kept for compatibility with the docs; write-up bodies are converted in code and need nothing extra.
 agent = []
+research = [
+    "google-auth>=2.20,<3",
+    "requests>=2.31,<3",
+]
 dev = [
     "pytest>=8,<9",
     "httpx>=0.23,<1",

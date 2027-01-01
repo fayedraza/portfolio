@@ -86,6 +86,7 @@ flowchart TD
 | `claude-setup/` | Source of the agent, the `/sync-notion` command, the project settings and the MCP config |
 | `scripts/install-claude.sh` | Installs `claude-setup/` into `.claude/` and `.mcp.json` |
 | `.github/workflows/notion-sync.yml` | validate → stage → **Promote to production** (only from **Run workflow** with `publish` ticked, and with `PRODUCTION_ENABLED`) |
+| `.github/workflows/research-ingest.yml` | Weekly (and ad-hoc) Google Drive → Gemini agent that drafts `content/research/<key>.md` and opens a PR for review ([docs/RESEARCH_AGENT.md](docs/RESEARCH_AGENT.md)) |
 | `.env.example` | Template for local settings. Copy it to `.env` (gitignored), which holds the **staging** token only |
 
 ---

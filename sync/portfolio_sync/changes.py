@@ -119,7 +119,7 @@ def diff_changeset(
                 if paper and paper.key not in seen_research:
                     seen_research.add(paper.key)
                     cs.research.append(paper)
-        elif path == f"{RESEARCH_DIR}/.gitkeep":
+        elif path in (f"{RESEARCH_DIR}/.gitkeep", f"{RESEARCH_DIR}/.ingested.json"):
             continue
         elif path == CAREER_PATH:
             old_entries: dict[str, CareerEntry] = {}

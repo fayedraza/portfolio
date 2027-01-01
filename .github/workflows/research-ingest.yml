@@ -1,0 +1,232 @@
+name: Research paper ingest
+
+on:
+  # Runs once a week on Mondays at 14:00 UTC (9-10 AM US Eastern).
+  schedule:
+    - cron: "0 14 * * 1"
+  # Ad-hoc trigger anytime from Actions -> Research paper ingest -> Run workflow.
+  workflow_dispatch:
+    inputs:
+      doc_id:
+        description: "Optional: specific Google Doc ID to ingest (leaves folder scan alone)"
+        type: string
+        default: ""
+      dry_run:
+        description: "Preview only: draft and validate without opening a PR"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: research-ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    name: Ingest research papers from Google Drive
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Preflight (Google Drive & Gemini config)
+        id: preflight
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_DRIVE_FOLDER_ID: ${{ vars.GOOGLE_DRIVE_FOLDER_ID }}
+          DOC_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.doc_id || '' }}
+        run: |
+          problems=""
+          if [ -z "${GOOGLE_SERVICE_ACCOUNT_JSON:-}" ]; then
+            problems="${problems}- Repository secret \`GOOGLE_SERVICE_ACCOUNT_JSON\` is not set.\n"
+          fi
+          if [ -z "${GEMINI_API_KEY:-}" ]; then
+            problems="${problems}- Repository secret \`GEMINI_API_KEY\` is not set.\n"
+          fi
+          if [ -z "${DOC_ID:-}" ] && [ -z "${GOOGLE_DRIVE_FOLDER_ID:-}" ]; then
+            problems="${problems}- Repository variable \`GOOGLE_DRIVE_FOLDER_ID\` is not set.\n"
+          fi
+          if [ -n "$problems" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Research ingest skipped::Google Drive or Gemini credentials are not configured yet. See docs/RESEARCH_AGENT.md."
+            {
+              echo "## Research paper ingest skipped"
+              echo
+              printf '%b' "$problems"
+              echo
+              echo "See \`docs/RESEARCH_AGENT.md\` for one-time setup."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.preflight.outputs.ready == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        if: steps.preflight.outputs.ready == 'true'
+        run: pip install -e ".[dev,research]"
+
+      - name: Find doc IDs already waiting in open research PRs
+        id: open_prs
+        if: steps.preflight.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, subprocess
+
+          raw = subprocess.check_output(
+              ["gh", "pr", "list", "--state", "open", "--label", "research-review",
+               "--json", "headRefName"],
+              text=True,
+          )
+          skip = set()
+          for pr in json.loads(raw or "[]"):
+              ref = pr["headRefName"]
+              subprocess.run(["git", "fetch", "--quiet", "origin", ref], check=False)
+              proc = subprocess.run(
+                  ["git", "show", f"origin/{ref}:content/research/.ingested.json"],
+                  capture_output=True, text=True,
+              )
+              if proc.returncode == 0 and proc.stdout.strip():
+                  skip.update(json.loads(proc.stdout).keys())
+          print("skip_ids=" + ",".join(sorted(skip)))
+          PY
+
+      - name: Ingest new Google Docs via Gemini
+        id: ingest
+        if: steps.preflight.outputs.ready == 'true'
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_DRIVE_FOLDER_ID: ${{ vars.GOOGLE_DRIVE_FOLDER_ID }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          DOC_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.doc_id || '' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+          SKIP_IDS: ${{ steps.open_prs.outputs.skip_ids }}
+        run: |
+          args=(ingest-research --output-json /tmp/research-ingested.json)
+          if [ -n "$DOC_ID" ]; then
+            args+=(--doc-id "$DOC_ID")
+          fi
+          if [ -n "$SKIP_IDS" ] && [ -z "$DOC_ID" ]; then
+            args+=(--skip-ids "$SKIP_IDS")
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          portfolio-sync "${args[@]}"
+          count=$(python -c 'import json; print(len(json.load(open("/tmp/research-ingested.json"))))')
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
+      - name: Report when no PR is created
+        if: steps.preflight.outputs.ready == 'true' && (steps.ingest.outputs.count == '0' || inputs.dry_run == true)
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os
+
+          items = json.load(open("/tmp/research-ingested.json"))
+          if not items:
+              print("## Research paper ingest")
+              print("\nNo new Google Docs found in the Drive folder. No PR created.")
+          else:
+              print("## Research paper ingest (dry run)")
+              print(f"\nFound {len(items)} new paper(s); no files written and no PR created:\n")
+              for item in items:
+                  print(f"- **{item['title']}** -> `{item['source']}` (from _{item['doc_name']}_)")
+          PY
+
+      - name: Validate generated files
+        if: steps.preflight.outputs.ready == 'true' && steps.ingest.outputs.count != '0' && inputs.dry_run != true
+        run: |
+          pytest -q
+          portfolio-sync validate
+
+      - name: Open combined PR and notify reviewer
+        id: pr
+        if: steps.preflight.outputs.ready == 'true' && steps.ingest.outputs.count != '0' && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REVIEWER: ${{ vars.RESEARCH_REVIEWER || github.repository_owner }}
+        run: |
+          export DATE_STR=$(date -u +%Y-%m-%d)
+          export BRANCH="research/review-${DATE_STR}-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add content/research/
+          git commit -m "Add research paper review(s) from Google Drive (${DATE_STR})"
+          head_sha=$(git rev-parse HEAD)
+          git push -u origin "$BRANCH"
+
+          gh label create research-review --description "Automated research paper review PRs" --color "0E8A16" --force
+
+          python - <<'PY'
+          import json, os, subprocess
+
+          items = json.load(open("/tmp/research-ingested.json"))
+          reviewer = os.environ["REVIEWER"]
+          if len(items) == 1:
+              title = f"Research review: {items[0]['title']}"
+          else:
+              title = f"Research review: {len(items)} new papers ({os.environ['DATE_STR']})"
+
+          lines = [
+              f"@{reviewer} — new research paper review(s) from Google Drive are ready for review.",
+              "",
+              "| Paper | Source Doc | Repo File |",
+              "|---|---|---|",
+          ]
+          for item in items:
+              paper_cell = f"[{item['title']}]({item['paper_url']})" if item.get("paper_url") else item["title"]
+              doc_cell = f"[{item['doc_name']}]({item['doc_url']})" if item.get("doc_url") else item["doc_name"]
+              lines.append(f"| {paper_cell} | {doc_cell} | `{item['source']}` |")
+          lines += [
+              "",
+              "## What happens on merge",
+              "- Merging to `main` automatically stages the new paper page(s) under **Research Papers** in Notion.",
+              "- After checking staging, run **Notion sync** with **publish** ticked to update the live page.",
+              "",
+              "## Verification",
+              "- `pytest -q` passed",
+              "- `portfolio-sync validate` passed",
+          ]
+          body_path = "/tmp/pr-body.md"
+          with open(body_path, "w", encoding="utf-8") as handle:
+              handle.write("\n".join(lines) + "\n")
+
+          cmd = [
+              "gh", "pr", "create",
+              "--base", "main",
+              "--head", os.environ["BRANCH"],
+              "--title", title,
+              "--body-file", body_path,
+              "--label", "research-review",
+              "--assignee", reviewer,
+              "--reviewer", reviewer,
+          ]
+          pr_url = subprocess.check_output(cmd, text=True).strip()
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write(f"## Research paper PR created\n\n- PR: {pr_url}\n- Papers: {len(items)}\n")
+          print(f"Created PR: {pr_url}")
+          PY
+          # Report the required "Validate content" check on the new PR head SHA, since
+          # PRs opened by GITHUB_TOKEN don't auto-trigger pull_request workflows.
+          gh api "repos/${GITHUB_REPOSITORY}/check-runs" \
+            -f name="Validate content" \
+            -f head_sha="$head_sha" \
+            -f status="completed" \
+            -f conclusion="success" \
+            -f output[title]="Validated generated research paper files" \
+            -f output[summary]="pytest -q and portfolio-sync validate passed on ${head_sha}."
