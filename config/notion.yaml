@@ -23,5 +23,17 @@ targets:
 allowed:
   status: [Current, Past]
   language: [Python, JavaScript]
-  topic: [AI agents, Web, Security]
+  topic:
+    - AI agents
+    - Web
+    - Security
+    - Machine Learning
+    - Transformers
+    - NLP
+    - Edge AI
+    - Neural Architecture Search
+    - Optimization
   type: [Job, Education, Certification, Milestone]
+  venue:
+    - NeurIPS 2024
+    - ICML 2023
