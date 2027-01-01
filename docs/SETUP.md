@@ -96,7 +96,7 @@ Expected differences, which you can ignore:
 
 Act on anything else:
 - **Text that differs.** Someone edited Notion after the snapshot. Copy that text into the matching file by hand.
-- **The hero image of the Claude Wrapper write-up.** Check that the block ID bootstrap prints for it matches the `<!-- notion:keep … -->` line in `content/projects/claude-wrapper.md`, and fix the ID if not.
+- **The hero image of the AI Agent Wrapper write-up.** Check that the block ID bootstrap prints for it matches the `<!-- notion:keep … -->` line in `content/projects/ai-agent.md`, and fix the ID if not.
 - **An uploaded front image** that bootstrap reports. Remove `front_image` from that project, so the sync keeps Notion's image.
 - **Inline elements exported as plain text.** Check those lines.
 
