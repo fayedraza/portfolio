@@ -130,3 +130,26 @@ def test_switching_the_text_to_bullets_keeps_the_resume_below_it(home, settings)
     assert add.body["after"] == "h1"
     assert [b["type"] for b in add.body["children"]] == ["bulleted_list_item"] * 2
     assert remove.path == "blocks/p1"
+
+
+def test_validate_rejects_resume_in_links():
+    from portfolio_sync.content import validate
+    from samples import ALLOWED
+
+    about = parse_about(
+        "---\nheading: About Me\nlinks:\n"
+        "  - { label: Resume, url: 'https://github.com/u/repo/blob/main/content/resume/Me.pdf' }\n"
+        "---\nHello.\n"
+    )
+    errors = validate(Content(about=about), ALLOWED)
+    assert len(errors) == 1
+    assert "Resume" in errors[0] and "resume:" in errors[0]
+
+
+def test_load_content_requires_resume_field_when_pdf_exists(tmp_path):
+    (tmp_path / "content/resume").mkdir(parents=True)
+    (tmp_path / RESUME).write_bytes(PDF)
+    (tmp_path / "content/about.md").write_text("---\nheading: Hi\n---\nText.\n")
+    _, errors = load_content(tmp_path)
+    assert len(errors) == 1
+    assert "resume" in errors[0] and RESUME in errors[0]
