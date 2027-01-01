@@ -15,13 +15,11 @@ manage_subpages: true
 ---
 ![Photo by [Zulfugar Karimov](https://unsplash.com/@zulfugarkarimov) on [Unsplash](https://unsplash.com/photos/facebook-login-screen-with-username-and-password-fields-2_rlRMukZO4)](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-cover.jpg)
 
-## What is it?
+## What is It?
 
-Authentication Service is an AI-powered login system with fraud detection built into its workflow. It handles sign-up, login, two-factor codes and API keys, and gives every login event a risk score with the reasons behind it.
+Authentication Service is an AI-powered login system with fraud detection built into its workflow. It handles sign-up, login, two-factor codes, and API keys, and gives every login event a risk score with the reasons behind it.
 
-It hasn't been deployed yet. For now it runs on your own computer with Docker, for development and testing.
-
-## What does it do?
+## What Does it do?
 
 - **Handles accounts.** People can register, log in and reset a password through an API, or through a React developer portal that uses it.
 - **Adds a second step to login.** Two-factor authentication uses a QR code to set up and a 6-digit code to sign in.
@@ -30,13 +28,13 @@ It hasn't been deployed yet. For now it runs on your own computer with Docker, f
 - **Simulates suspicious logins.** A Dagger pipeline creates test accounts and logins, scores them, and has an AI agent report on what stands out.
 - **Sorts support tickets.** An AI agent suggests a priority and category for each ticket, and whether to escalate it.
 
-## Why I built it
+## Why I Built It?
 
-Accounts still get hacked, even with protections like two-factor authentication. AI adds to the problem, because attackers can use it to break into accounts too.
+Accounts still get hacked today, even with protections like two-factor authentication. AI adds to the problem, because attackers can use it to break into accounts too.
 
 I wanted to use AI on the defending side: a model that looks for unusual patterns in how someone logs in, so the person can be warned and change their password before more damage is done.
 
-## How it works
+## How it Works?
 
 ![How a login is checked and scored](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-diagram.png)
 
@@ -56,7 +54,7 @@ An AI model or a set of rules scores the event from 0 to 1 and gives a reason. T
 
 A score of 0.7 or more opens an alert. More high-risk events from the same person within five minutes join that alert instead of opening new ones. Emails aren't sent yet: the server only logs that it would have sent one.
 
-## Tech stack
+## Tech Stack
 
 | Part | Built with |
 |---|---|
@@ -68,21 +66,18 @@ A score of 0.7 or more opens an alert. More high-risk events from the same perso
 | Running it | Docker Compose, GitHub Actions |
 | Testing | pytest, Jest |
 
-## Where it stands
-
-It works on my own computer, and 103 tests of the API and fraud scoring pass. It hasn't been deployed, so it has never handled real users.
-
-## What's next
+## What's Next?
 
 - **Warn people directly.** Alerts are only recorded today. The next step is to email the person about the suspicious activity and encourage them to change their password.
 - **Benchmark the AI models.** Run Gemini and Llama on the same logins, labeled as normal or suspicious, to see which one catches more fraud with fewer false alarms.
+- **Determine uniform scoring/evaluation criteria.** I need a stronger rule/scoring system that can be used across all models in uniform which would need additional research into this.
 
-**Code:** [github.com/fayedraza/authentication-service](https://github.com/fayedraza/authentication-service)
-
-**Last updated:** January 2026
-
-## Read more
+## Read More
 
 How the fraud scoring works, why I used BAML and Dagger, and what the simulation pipeline does:
 
 <!-- The page 'Authentication Service in Detail: Fraud Logic, BAML and Dagger' sits here. Its text is in authentication-service/details.md -->
+
+**Code:** [github.com/fayedraza/authentication-service](https://github.com/fayedraza/authentication-service)
+
+**Last updated:** January 2026
