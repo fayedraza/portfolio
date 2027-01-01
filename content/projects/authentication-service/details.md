@@ -34,7 +34,7 @@ Dagger lets you write a build pipeline in Python and run it in containers. I use
 
 ## The Dagger Pipeline
 
-The pipeline creates test logins, scores them and reports on what looks suspicious. It runs when a change to the authentication API or the fraud server reaches the main branch, or when I start it by hand.
+The pipeline creates test logins, scores them, and reports on what looks suspicious. It runs when a change to the authentication API or the fraud server reaches the main branch, or when I start it by hand.
 
 ![The fraud simulation, from a code change to a report](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-dagger.png)
 
@@ -47,4 +47,4 @@ The pipeline creates test logins, scores them and reports on what looks suspicio
 
 GitHub Actions then opens a pull request with two files, the scores and the written report, so I can review them before they're saved. The API keys are passed in as secrets, so they don't appear in the code or the logs.
 
-Step 3 is laid out to compare Gemini and Llama on the same logins. For now, those model scores are stand-ins made from rules and random numbers. Running it with the real models is on my to-do list. I need a stronger rule/scoring system that can be used across all models in uniform which would need additional research into this.
+Step 3 is laid out to compare Gemini and Llama on the same logins. For now, those model scores are stand-ins made from rules and random numbers. Running it with the real models is on my to-do list. I need a stronger, uniform rule/scoring system that can be used across all models, which will require additional research.

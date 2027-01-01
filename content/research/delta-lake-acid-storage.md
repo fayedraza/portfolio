@@ -41,7 +41,7 @@ topics:
 
 Delta Lake is an open-source storage layer designed to provide ACID transactional guarantees, high-performance metadata operations, and unified batch/streaming semantics directly on top of cloud object storage systems like Amazon S3, Azure Blob Storage, and Google Cloud Storage.
 
-## Why Plain Cloud Object Stores Break Data Pipelines
+## Why Plain Cloud Object Stores Break Data Pipelines?
 
 - **Object store characteristics:** Cloud stores act as low-cost key-value stores where updating an object requires rewriting the entire file atomically.
 - **No multi-object atomicity:** Writing or updating multiple Parquet files across a directory risks exposing partial writes to concurrent readers or corrupting table state if a job fails mid-flight.

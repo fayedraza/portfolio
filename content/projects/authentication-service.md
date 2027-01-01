@@ -15,15 +15,15 @@ manage_subpages: true
 ---
 ![Photo by [Zulfugar Karimov](https://unsplash.com/@zulfugarkarimov) on [Unsplash](https://unsplash.com/photos/facebook-login-screen-with-username-and-password-fields-2_rlRMukZO4)](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-cover.jpg)
 
-## What is It?
+## What Is It?
 
 Authentication Service is an AI-powered login system with fraud detection built into its workflow. It handles sign-up, login, two-factor codes, and API keys, and gives every login event a risk score with the reasons behind it.
 
-## What Does it do?
+## What Does It Do?
 
-- **Handles accounts.** People can register, log in and reset a password through an API, or through a React developer portal that uses it.
+- **Handles accounts.** People can register, log in, and reset a password through an API, or through a React developer portal that uses it.
 - **Adds a second step to login.** Two-factor authentication uses a QR code to set up and a 6-digit code to sign in.
-- **Manages API keys.** Developers can create, replace and revoke keys. Each key is shown once, and only a hash of it is stored.
+- **Manages API keys.** Developers can create, replace, and revoke keys. Each key is shown once, and only a hash of it is stored.
 - **Scores every login for risk.** A separate fraud server rates each event from 0 to 1 and explains why. It can use an AI model or a set of rules.
 - **Simulates suspicious logins.** A Dagger pipeline creates test accounts and logins, scores them, and has an AI agent report on what stands out.
 - **Sorts support tickets.** An AI agent suggests a priority and category for each ticket, and whether to escalate it.
@@ -34,23 +34,23 @@ Accounts still get hacked today, even with protections like two-factor authentic
 
 I wanted to use AI on the defending side: a model that looks for unusual patterns in how someone logs in, so the person can be warned and change their password before more damage is done.
 
-## How it Works?
+## How It Works?
 
 ![How a login is checked and scored](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-diagram.png)
 
-### 1. Someone logs in
+### 1. Someone Logs In
 
 The authentication API checks the password and, if it's turned on, the 6-digit code. Failed attempts are recorded as well as successful ones.
 
-### 2. The event goes to the fraud server
+### 2. The Event Goes to the Fraud Server
 
 The API sends each event to a separate server with its own database. That server looks up what the same person did recently: failed logins and codes in the last five minutes, and whether their IP address or browser changed.
 
-### 3. The event gets a risk score
+### 3. The Event Gets a Risk Score
 
 An AI model or a set of rules scores the event from 0 to 1 and gives a reason. The rules add points for warning signs such as repeated failed logins or a new IP address. The AI model looks for the same signs.
 
-### 4. High scores raise an alert
+### 4. High Scores Raise an Alert
 
 A score of 0.7 or more opens an alert. More high-risk events from the same person within five minutes join that alert instead of opening new ones. Emails aren't sent yet: the server only logs that it would have sent one.
 
@@ -70,7 +70,7 @@ A score of 0.7 or more opens an alert. More high-risk events from the same perso
 
 - **Warn people directly.** Alerts are only recorded today. The next step is to email the person about the suspicious activity and encourage them to change their password.
 - **Benchmark the AI models.** Run Gemini and Llama on the same logins, labeled as normal or suspicious, to see which one catches more fraud with fewer false alarms.
-- **Determine uniform scoring/evaluation criteria.** I need a stronger rule/scoring system that can be used across all models in uniform which would need additional research into this.
+- **Determine uniform scoring/evaluation criteria.** I need a stronger, uniform rule/scoring system that can be used across all models, which will require additional research.
 
 ## Read More
 

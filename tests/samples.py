@@ -29,7 +29,7 @@ PROJECT_FIELDS = {
     "front_image": "https://raw.githubusercontent.com/u/movie-idea-generator/main/cover.png",
 }
 
-DEFAULT_BODY = "## What is it?\n\nIt suggests movies.\n"
+DEFAULT_BODY = "## What Is It?\n\nIt suggests movies.\n"
 
 CAREER_FIELDS = {
     "key": "acme-intern-2022",
@@ -50,7 +50,7 @@ ALLOWED = {
 }
 
 ABOUT_MD = """---
-heading: About me
+heading: About Me
 links:
   - { label: GitHub, url: "https://github.com/u" }
   - { label: Projects, notion_page: projects }

@@ -21,7 +21,7 @@ def test_parse_project_reads_frontmatter_and_body():
     assert p.topics == ("AI agents",)
     assert p.icon == "🎬"
     assert p.manage_subpages is False
-    assert p.body.startswith("## What is it?")
+    assert p.body.startswith("## What Is It?")
     assert p.source == PROJECT_PATH
 
 
@@ -96,7 +96,7 @@ def test_parse_about_paragraphs_and_links():
     from samples import ABOUT_MD
 
     about = parse_about(ABOUT_MD)
-    assert about.heading == "About me"
+    assert about.heading == "About Me"
     assert about.paragraphs == ("I build things with Python.", "I study things.")
     assert [(link.label, link.url, link.notion_page, link.icon) for link in about.links] == [
         ("GitHub", "https://github.com/u", None, None),

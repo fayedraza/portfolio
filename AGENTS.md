@@ -26,6 +26,15 @@ Only files under `content/` are synced to Notion. Changes to `templates/`, `sche
 - **Select options:** `status`, `language`, `topics` (on projects), and `type` (on career entries) must match `allowed:` in `config/notion.yaml` (which mirrors Notion's actual select options). Do not add options to `config/notion.yaml` unless they exist in Notion too.
 - **Database views:** Inline database views/tabs (like Career Timeline views) are managed in Notion directly; `portfolio-sync` only syncs rows, never views or layouts.
 
+### Writing & Grammar Rules for `content/`
+Every agent editing `content/` (`about.md`, `projects/*.md`, `projects/*/*.md`, `research/*.md`, `career.yaml`) **must** follow `.agents/rules/writing-style.md` (and can invoke the `grammar-style` agent in `claude-setup/agents/grammar-style.md`). These checks are also enforced by `portfolio-sync validate` (`sync/portfolio_sync/style.py`):
+- **Title Case headings:** Use Title Case for `about.md` `heading` and all `##` / `###` headings (capitalize major words including `Is`, `It`, `Do`, `Me`, `How`, `Why`, `What`; keep minor words like `a, an, the, and, or, of, in, on, to, for, with, vs.` lowercase unless first/last or after `:` / `—` / numbered prefix; preserve acronyms and technical casing like `vLLM`, `FastMCP`, `BAML`, `BMad`, `` `_delta_log` ``).
+- **Question marks on interrogative headings:** Any `##` / `###` heading starting with `What`, `What's`, `Why`, `How`, `Where`, `When`, `Who`, or `Which` must end with `?`.
+- **Oxford (serial) comma:** Always use the Oxford comma in 3+ item lists (`tokens, cost, and time`).
+- **Clean grammar & formatting:** Fix missing words/prepositions, use commas before non-restrictive `which` clauses, use `vs.` with a period, avoid split-word bolding (`a**gentic**`), avoid spaces inside `**bold**`, and avoid double spaces or trailing whitespace.
+- **Project page conventions:** Credit Unsplash photos as `![Photo by [Author](https://unsplash.com/@handle) on [Unsplash](https://unsplash.com/photos/...)](...)`, and place `## Read More` before `**Code:**` and `**Last updated:**`.
+- **Never rename sub-page `title` fields** in `content/projects/<key>/<name>.md` unless asked (`syncer.py` matches Notion child pages by exact `title`).
+
 ## 3. Sync code lives under `sync/portfolio_sync/`
 
 Per `pyproject.toml` (`where = ["sync"]`), the Python package lives in `sync/portfolio_sync/` — **never** create a top-level `portfolio_sync/` directory.

@@ -18,7 +18,14 @@ def _scanned_files() -> list[Path]:
 
 
 def test_setup_tree_exists():
-    for rel in ("agents/notion-sync.md", "commands/sync-notion.md", "settings.json", "mcp.json"):
+    for rel in (
+        "agents/notion-sync.md",
+        "agents/grammar-style.md",
+        "commands/sync-notion.md",
+        "commands/check-grammar.md",
+        "settings.json",
+        "mcp.json",
+    ):
         assert (SETUP / rel).is_file(), f"claude-setup/{rel} is missing"
 
 

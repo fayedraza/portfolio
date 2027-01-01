@@ -27,15 +27,15 @@ It's a small project in two parts: the idea generator, which is built as a termi
 - **Writes a movie idea.** It looks for an unusual hook, twist, or mix of ideas based on your prompt.
 - **Recommends by genre.** The separate API compares genres and returns the closest match with a similarity score.
 
-## How It Works
+## How It Works?
 
 ![How a prompt becomes a movie idea](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-diagram.png)
 
-### 1. Describe what you want
+### 1. Describe What You Want
 
 Enter a prompt in the terminal in your own words.
 
-### 2. Three agents take turns
+### 2. Three Agents Take Turns
 
 | Agent | What it does |
 |---|---|
@@ -45,17 +45,17 @@ Enter a prompt in the terminal in your own words.
 
 Each agent makes its own request to GPT-3.5 Turbo. The genre step uses a low temperature, so its answers stay consistent. The idea step uses a high temperature, so its answers are more varied.
 
-### 3. Read the results
+### 3. Read the Results
 
 You get the genres, both recommendations, and the movie idea together. If a request to the model fails, that step falls back to a default answer so the workflow still finishes.
 
-## How the Recommender API Works
+## How the Recommender API Works?
 
 The API doesn't use an AI model. It turns genre names into word counts, compares each requested genre against each item's genres using cosine similarity (a standard way to measure how alike two pieces of text are), and sums the best matches to pick the closest title.
 
 Its catalog is a small sample of three movies and three books, enough to show the method.
 
-## How It Changed
+## How It Changed?
 
 The first version used CrewAI to run the agents, and the recommendation agent called the API. While getting the automated tests to pass, I replaced that with direct requests to OpenAI. The two parts now run separately.
 
@@ -68,7 +68,7 @@ The first version used CrewAI to run the agents, and the recommendation agent ca
 | Checks on GitHub | GitHub Actions, flake8, Pylint |
 | Testing | pytest |
 
-## Where It Stands
+## Where It Stands?
 
 - **The catalog is only a sample.** It needs many more titles to be useful.
 - **The CLI needs a few fixes to run live.** The test suite passes with mocked OpenAI calls, but the terminal app currently has a few runtime gaps: the API-key check never returns True (so the CLI exits early), the config imports an untracked secrets file while the package metadata still lists CrewAI instead of OpenAI, and the genre prompt asks for a JSON array while requesting JSON object output.

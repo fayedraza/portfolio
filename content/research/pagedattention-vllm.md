@@ -34,7 +34,7 @@ topics:
 - **Dot-product attention mechanics:** Current-token attention scores are computed against cached keys using scaled dot products ($\text{softmax}({q}_{t}{K}^{\top }/\sqrt{{d}_{k}})V$), making KV cache memory growth linear in both sequence length and batch size.
 - **Serving bottleneck:** Even when compute is underutilized at small-to-medium batch sizes, KV cache footprint often dictates maximum concurrent batch size and throughput.
 
-## Why Contiguous KV Caches Waste GPU Memory
+## Why Contiguous KV Caches Waste GPU Memory?
 
 - **Internal fragmentation:** Pre-allocating contiguous buffers for `max_seq_len` leaves large unused tails for shorter generations.
 - **External fragmentation:** Variable-length requests allocate and free contiguous slots at different times, leaving free capacity stranded across non-adjacent regions.
