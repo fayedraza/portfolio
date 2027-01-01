@@ -16,7 +16,7 @@ from typing import Any, Callable
 
 from .changes import ChangeSet
 from .config import Settings, Target
-from .content import CareerEntry, Content, Project
+from .content import CareerEntry, Content, Project, ResearchPaper
 from .mapping import (
     GITHUB,
     KEY,
@@ -33,6 +33,7 @@ from .mapping import (
     page_plain,
     project_plain,
     project_properties,
+    research_markdown,
 )
 from .notion_api import Notion
 from .report import Report
@@ -42,6 +43,9 @@ ABOUT_STOP_TYPES = {"child_database", "child_page"}
 MASS_ARCHIVE_LIMIT = 3
 LINKED_WRITEUP_PREFIX = "Full write-up:"
 RESUME_LABEL = "Resume"  # shown on the page instead of the file name
+RESEARCH_PAGE_TITLE = "Research Papers"
+RESEARCH_PAGE_ICON = "📄"
+_PENDING_RESEARCH_PAGE = "new-research-page"
 
 
 class SyncError(Exception):
@@ -102,6 +106,8 @@ class Syncer:
         self._gallery: RowIndex | None = None
         self._career: RowIndex | None = None
         self._project_links: dict[str, str] | None = None
+        self._research_page: str | None = None
+        self._research_pages_cache: dict[str, str] | None = None
 
     # ------------------------------------------------------------------ run
     def run(self, cs: ChangeSet, report: Report) -> None:
@@ -118,6 +124,10 @@ class Syncer:
             self._guard(f"project:{p.key}", lambda p=p: self._upsert_project(p))
         for p in cs.removed_projects:
             self._guard(f"project:{p.key}", lambda p=p: self._archive_project_key(p.key))
+        for r in cs.research:
+            self._guard(f"research:{r.key}", lambda r=r: self._upsert_research(r))
+        for r in cs.removed_research:
+            self._guard(f"research:{r.key}", lambda r=r: self._archive_research(r))
         for c in cs.career:
             self._guard(f"career:{c.key}", lambda c=c: self._upsert_career(c))
         for c in cs.removed_career:
@@ -125,6 +135,8 @@ class Syncer:
         if cs.full:
             self._guard("gallery", self._archive_orphan_projects)
             self._guard("career", self._archive_orphan_career)
+            if self._research_page is not None or self.content.research:
+                self._guard("research", self._warn_unmanaged_research)
             for name, index in (("gallery", self._gallery), ("career", self._career)):
                 for page in (index.unkeyed if index else []):
                     report.warnings.append(
@@ -136,8 +148,10 @@ class Syncer:
         """Refuse the whole run (before any write) if it would archive too much."""
         projects = {p.key for p in cs.removed_projects}
         career = {c.key for c in cs.removed_career}
+        research = {r.title for r in cs.removed_research}
         gallery_keys: set[str] = set()
         career_keys: set[str] = set()
+        research_titles: set[str] = set()
         if projects or cs.full:
             gallery_keys = set(self._gallery_rows().by_key)
             if cs.full:
@@ -148,8 +162,13 @@ class Syncer:
             if cs.full:
                 career |= career_keys - set(self.content.career)
             career &= career_keys
+        if research:
+            research_page_id, _ = self._resolve_research_page(create=False)
+            if research_page_id:
+                research_titles = set(self._research_pages(research_page_id))
+            research &= research_titles
         problems = []
-        total = len(projects) + len(career)
+        total = len(projects) + len(career) + len(research)
         if total > MASS_ARCHIVE_LIMIT:
             problems.append(f"it would archive {total} rows (limit {MASS_ARCHIVE_LIMIT})")
         for label, doomed, keys in (("gallery", projects, gallery_keys), ("career", career, career_keys)):
@@ -221,10 +240,67 @@ class Syncer:
             created = self.notion.append_children(self.target.projects_page, [link])
             self._project_links[_norm(row_id)] = created[0]["id"] if created else ""
 
+    def _find_child_page(self, parent_id: str, title: str) -> str | None:
+        want = title.strip().casefold()
+        for block in self.notion.children(parent_id):
+            if block.get("type") == "child_page":
+                got = ((block.get("child_page") or {}).get("title") or "").strip().casefold()
+                if got == want:
+                    return block["id"]
+        return None
+
+    def _resolve_research_page(self, *, create: bool) -> tuple[str | None, bool]:
+        """Find or create the 'Research Papers' page, placing it alongside Projects."""
+        if self._research_page is not None:
+            return self._research_page, False
+        if self.target.research_page:
+            self._research_page = self.target.research_page
+            return self._research_page, False
+
+        container_id = self.target.home_page
+        proj = self.notion.retrieve_page(self.target.projects_page)
+        parent = proj.get("parent") or {}
+        if parent.get("type") == "page_id" and parent.get("page_id"):
+            container_id = parent["page_id"]
+
+        found = self._find_child_page(container_id, RESEARCH_PAGE_TITLE)
+        if found is None and _norm(container_id) != _norm(self.target.home_page):
+            found = self._find_child_page(self.target.home_page, RESEARCH_PAGE_TITLE)
+        if found is not None:
+            self._research_page = found
+            return found, False
+
+        if not create:
+            return None, False
+        if self.dry_run:
+            return None, True
+        created = self.notion.create_child_page(
+            container_id, plain_rich_text(RESEARCH_PAGE_TITLE), icon=emoji_icon(RESEARCH_PAGE_ICON)
+        )
+        self._research_page = created["id"]
+        self._research_pages_cache = {}
+        return self._research_page, True
+
+    def _research_pages(self, research_page_id: str) -> dict[str, str]:
+        """Child pages under 'Research Papers', as {title: page id}."""
+        if self._research_pages_cache is None:
+            self._research_pages_cache = {
+                ((b.get("child_page") or {}).get("title") or "").strip(): b["id"]
+                for b in self.notion.children(research_page_id)
+                if b.get("type") == "child_page"
+            }
+        return self._research_pages_cache
+
     # --------------------------------------------------------------- about
     def _sync_about(self) -> None:
         about = self.content.about
         home = self.target.home_page
+        research_page_id: str | None = None
+        research_created = False
+        if any(link.notion_page == "research" for link in about.links):
+            research_page_id, research_created = self._resolve_research_page(create=True)
+            if research_page_id is None:
+                research_page_id = _PENDING_RESEARCH_PAGE
         pre: list[dict] = []
         for block in self.notion.children(home):
             if block.get("type") in ABOUT_STOP_TYPES:
@@ -232,7 +308,7 @@ class Syncer:
             pre.append(block)
         files = [b for b in pre if b.get("type") == "file"]
         pre = [b for b in pre if b.get("type") != "file"]
-        desired = about_blocks(about, self.target)
+        desired = about_blocks(about, self.target, research_page=research_page_id)
 
         def rich_of(block: dict) -> list[dict]:
             return (block.get(block.get("type"), {}) or {}).get("rich_text", [])
@@ -251,6 +327,8 @@ class Syncer:
             f"{btype} {pre.index(block) + 1}: '{_short(to_plain(rich_of(block)))}' → '{_short(to_plain(rich))}'"
             for block, (btype, rich) in updates
         ]
+        if research_created:
+            details.insert(0, f"create '{RESEARCH_PAGE_TITLE}' page")
         if deletes:
             details.append(f"remove {len(deletes)} block(s)")
         if creates:
@@ -410,6 +488,85 @@ class Syncer:
         index = self._gallery_rows()
         for key in [k for k in index.by_key if k not in self.content.projects]:
             self._archive_project_key(key)
+
+    # ------------------------------------------------------------ research
+    def _sync_research_body(self, r: ResearchPaper, page_id: str, details: list[str]) -> None:
+        if not self.writeup_hook:
+            return
+        rendered = research_markdown(r)
+        if not rendered.strip():
+            return
+        summary = self.writeup_hook(
+            settings=self.settings, target=self.target, project=replace(r, body=rendered),
+            page_id=page_id, dry_run=self.dry_run,
+        )
+        if summary:
+            details.append(f"notes: {summary}")
+
+    def _upsert_research(self, r: ResearchPaper) -> None:
+        entity = f"research:{r.key}"
+        research_page_id, created_parent = self._resolve_research_page(create=True)
+        if research_page_id is None:
+            details = [f"create '{RESEARCH_PAGE_TITLE}' page", f"new paper '{r.title}'"]
+            self.report.add(entity, "create", details)
+            return
+
+        pages = self._research_pages(research_page_id)
+        child_id = pages.get(r.title)
+        if child_id is None:
+            details = [f"new paper '{r.title}'"]
+            if created_parent:
+                details.insert(0, f"create '{RESEARCH_PAGE_TITLE}' page")
+            if not self.dry_run:
+                created = self.notion.create_child_page(
+                    research_page_id, plain_rich_text(r.title), icon=emoji_icon(r.icon)
+                )
+                child_id = created["id"]
+                pages[r.title] = child_id
+                self._sync_research_body(r, child_id, details)
+            self.report.add(entity, "create", details)
+            return
+
+        details: list[str] = []
+        if r.icon:
+            existing = self.notion.retrieve_page(child_id)
+            if not _same_icon(page_emoji(existing), r.icon):
+                details.append(f"icon: {page_emoji(existing) or '(none)'} → {r.icon}")
+                if not self.dry_run:
+                    self.notion.update_page(child_id, icon=emoji_icon(r.icon))
+        self._sync_research_body(r, child_id, details)
+        self.report.add(entity, "update" if details else "unchanged", details)
+
+    def _archive_research(self, r: ResearchPaper) -> None:
+        entity = f"research:{r.key}"
+        research_page_id, _ = self._resolve_research_page(create=False)
+        if research_page_id is None:
+            self.report.warnings.append(
+                f"{entity}: removed from the repo but no '{RESEARCH_PAGE_TITLE}' page exists; nothing to archive."
+            )
+            return
+        pages = self._research_pages(research_page_id)
+        child_id = pages.get(r.title)
+        if child_id is None:
+            self.report.warnings.append(
+                f"{entity}: removed from the repo but no page titled '{r.title}' was found; nothing to archive."
+            )
+            return
+        if not self.dry_run:
+            self.notion.archive_page(child_id)
+        pages.pop(r.title, None)
+        self.report.add(entity, "archive", [f"archive paper '{r.title}'"])
+
+    def _warn_unmanaged_research(self) -> None:
+        research_page_id, _ = self._resolve_research_page(create=False)
+        if research_page_id is None:
+            return
+        known = {r.title for r in self.content.research.values()}
+        for title, page_id in self._research_pages(research_page_id).items():
+            if title not in known:
+                self.report.warnings.append(
+                    f"research page '{title}' ({page_id}) is not in content/research/; left alone."
+                )
 
     # -------------------------------------------------------------- career
     def _upsert_career(self, c: CareerEntry) -> None:

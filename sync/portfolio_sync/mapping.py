@@ -5,7 +5,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from .config import Target
-from .content import About, CareerEntry, Project
+from .content import About, CareerEntry, Project, ResearchPaper
 from .richtext import inline_rich_text, page_mention, plain_rich_text, text_runs
 
 # Property names as they exist in Notion today (see the researcher's map).
@@ -148,7 +148,9 @@ def block_payload(block_type: str, rich: list[dict]) -> dict:
     return {"object": "block", "type": block_type, block_type: {"rich_text": rich}}
 
 
-def about_blocks(about: About, target: Target) -> list[tuple[str, list[dict]]]:
+def about_blocks(
+    about: About, target: Target, *, research_page: str | None = None
+) -> list[tuple[str, list[dict]]]:
     blocks: list[tuple[str, list[dict]]] = [("heading_2", inline_rich_text(about.heading))]
     for p in about.paragraphs:
         is_bullet = p.startswith("- ")
@@ -164,7 +166,47 @@ def about_blocks(about: About, target: Target) -> list[tuple[str, list[dict]]]:
             if link.url:
                 rich += text_runs(link.label, link=link.url)
             else:
-                page = target.projects_page if link.notion_page == "projects" else target.home_page
+                if link.notion_page == "projects":
+                    page = target.projects_page
+                elif link.notion_page == "research":
+                    page = research_page or target.research_page
+                else:
+                    page = target.home_page
                 rich.append(page_mention(page))
         blocks.append(("paragraph", rich))
     return blocks
+
+
+def research_markdown(paper: ResearchPaper) -> str:
+    """Render a research paper's frontmatter metadata and body into deterministic Markdown."""
+    header: list[str] = []
+    if paper.authors:
+        header.append(f"**Authors:** {', '.join(paper.authors)}")
+    meta_parts: list[str] = []
+    if paper.venue:
+        meta_parts.append(f"**Venue:** {paper.venue}")
+    if paper.date:
+        meta_parts.append(f"**Date:** {paper.date}")
+    if meta_parts:
+        header.append(" · ".join(meta_parts))
+    if paper.topics:
+        header.append(f"**Topics:** {', '.join(paper.topics)}")
+    links: list[str] = []
+    if paper.url:
+        links.append(f"[Paper]({paper.url})")
+    if paper.code:
+        links.append(f"[Code]({paper.code})")
+    if links:
+        header.append(f"**Links:** {' · '.join(links)}")
+
+    sections: list[str] = []
+    if header:
+        sections.append("\n\n".join(header))
+    if paper.summary:
+        sections.append(f"> {paper.summary}")
+    body = paper.body.strip()
+    if sections and body:
+        return "\n\n".join(sections) + "\n\n---\n\n" + body
+    if sections:
+        return "\n\n".join(sections)
+    return body

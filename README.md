@@ -43,6 +43,7 @@ the Claude Code agent, and turning on production.
 |---|---|
 | `content/about.md` | About me: the heading, paragraphs and links line at the top of the home page |
 | `content/projects/<key>.md` | One file per project. The frontmatter is the gallery row; the body is the write-up, shown when you open the card |
+| `content/research/<key>.md` | One file per research paper. Synced as a child page inside the "Research Papers" page |
 | `content/career.yaml` | Career Timeline rows |
 | `templates/` | Copyable templates and authoring rules ([templates/README.md](templates/README.md)). Never synced |
 | `schema/content.schema.json` | Structural description of the content files |
@@ -69,6 +70,8 @@ Start from the templates. The full rules are in [templates/README.md](templates/
 | Edit a project | Edit its frontmatter (gallery card) or its body (the write-up inside the card) |
 | Edit the Claude Wrapper details page | Edit `content/projects/claude-wrapper/details.md` |
 | Remove a project | Delete its file. After approval, the card, its write-up and any pages inside it are archived |
+| Add or edit a research paper | Copy `templates/research.md` to `content/research/<key>.md`, where `<key>` matches `key:`. The "Research Papers" page is created automatically on first sync |
+| Remove a research paper | Delete its file. Its child page under "Research Papers" is archived |
 | Add or edit a career entry | Edit `content/career.yaml` (examples in `templates/career.yaml`) |
 | Remove a career entry | Delete the entry. Its row is archived |
 | Add a new language, topic, status or type | Add the option in Notion, **in both copies**, then to `allowed:` in `config/notion.yaml` |

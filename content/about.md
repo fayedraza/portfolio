@@ -5,6 +5,8 @@ links:
   url: https://github.com/fayedraza
 - label: Projects
   notion_page: projects
+- label: Research Papers
+  notion_page: research
 - label: Resume
   url: https://github.com/fayedraza/portfolio/blob/main/content/resume/Fayed_Raza_Resume.pdf
 ---
