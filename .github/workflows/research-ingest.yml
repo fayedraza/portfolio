@@ -1,9 +1,9 @@
 name: Research paper ingest
 
 on:
-  # Runs once a week on Mondays at 14:00 UTC (9-10 AM US Eastern).
+  # Runs once a week on Saturdays at 14:00 UTC (9-10 AM US Eastern).
   schedule:
-    - cron: "0 14 * * 1"
+    - cron: "0 14 * * 6"
   # Ad-hoc trigger anytime from Actions -> Research paper ingest -> Run workflow.
   workflow_dispatch:
     inputs:
