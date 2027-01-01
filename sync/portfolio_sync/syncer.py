@@ -43,10 +43,12 @@ ABOUT_STOP_TYPES = {"child_database", "child_page"}
 MASS_ARCHIVE_LIMIT = 3
 LINKED_WRITEUP_PREFIX = "Full write-up:"
 RESUME_LABEL = "Resume"  # shown on the page instead of the file name
-RESEARCH_PAGE_TITLE = "Research Papers"
+RESEARCH_PAGE_TITLE = "Paper Reviews"
+RESEARCH_PAGE_LEGACY_TITLES = ("Research Papers",)
 RESEARCH_PAGE_ICON = "📄"
 RESEARCH_PAGE_INTRO = (
-    "Research papers I've read, reviewed, and described in my own words — along with key takeaways and notes."
+    "Notes and reviews of research papers by other authors that I've read and described in my own words "
+    "(not papers I authored)."
 )
 _PENDING_RESEARCH_PAGE = "new-research-page"
 
@@ -243,17 +245,17 @@ class Syncer:
             created = self.notion.append_children(self.target.projects_page, [link])
             self._project_links[_norm(row_id)] = created[0]["id"] if created else ""
 
-    def _find_child_page(self, parent_id: str, title: str) -> str | None:
-        want = title.strip().casefold()
+    def _find_child_page(self, parent_id: str, *titles: str) -> tuple[str, str] | None:
+        wants = {t.strip().casefold() for t in titles}
         for block in self.notion.children(parent_id):
             if block.get("type") == "child_page":
-                got = ((block.get("child_page") or {}).get("title") or "").strip().casefold()
-                if got == want:
-                    return block["id"]
+                raw = ((block.get("child_page") or {}).get("title") or "").strip()
+                if raw.casefold() in wants:
+                    return block["id"], raw
         return None
 
     def _resolve_research_page(self, *, create: bool) -> tuple[str | None, bool]:
-        """Find or create the 'Research Papers' page, placing it alongside Projects."""
+        """Find or create the 'Paper Reviews' page, placing it alongside Projects."""
         if self._research_page is not None:
             return self._research_page, False
         if self.target.research_page:
@@ -266,12 +268,18 @@ class Syncer:
         if parent.get("type") == "page_id" and parent.get("page_id"):
             container_id = parent["page_id"]
 
-        found = self._find_child_page(container_id, RESEARCH_PAGE_TITLE)
+        titles = (RESEARCH_PAGE_TITLE, *RESEARCH_PAGE_LEGACY_TITLES)
+        found = self._find_child_page(container_id, *titles)
         if found is None and _norm(container_id) != _norm(self.target.home_page):
-            found = self._find_child_page(self.target.home_page, RESEARCH_PAGE_TITLE)
+            found = self._find_child_page(self.target.home_page, *titles)
         if found is not None:
-            self._research_page = found
-            return found, False
+            page_id, current_title = found
+            if current_title != RESEARCH_PAGE_TITLE and not self.dry_run:
+                self.notion.update_page(
+                    page_id, properties={"title": {"title": plain_rich_text(RESEARCH_PAGE_TITLE)}}
+                )
+            self._research_page = page_id
+            return page_id, False
 
         if not create:
             return None, False
