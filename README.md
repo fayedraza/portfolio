@@ -263,9 +263,8 @@ Exit codes:
 The sync never touches:
 
 - the inline databases' layout or views;
-- the "Projects" sub-page, except to add or remove its links to project cards;
+- the "Projects" sub-page, except to keep it under the home page and add or remove its links to project cards;
 - the formula columns;
-- the blank gallery row, which holds the "Projects" page. Don't delete it;
 - pages inside a write-up that have no file in the repo;
 - blocks marked `notion:keep`.
 
