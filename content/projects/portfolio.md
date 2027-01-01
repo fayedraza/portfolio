@@ -10,7 +10,6 @@ language: Python
 topics: [Web]
 github: https://github.com/fayedraza/portfolio
 front_image: https://images.unsplash.com/photo-1585776245991-cf89dd7fc73a?q=80&w=1200&auto=format&fit=crop
-writeup_title: "Portfolio Sync: Automated Notion Deployment Patterns"
 manage_subpages: false
 ---
 ## What is it?
@@ -35,3 +34,4 @@ The repository automates synchronization between version-controlled content and 
 | Storage | Markdown, YAML |
 
 **Code:** [github.com/fayedraza/portfolio](https://github.com/fayedraza/portfolio)
+
