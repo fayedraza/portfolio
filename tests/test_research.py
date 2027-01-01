@@ -243,10 +243,14 @@ def _home_backlink() -> dict:
     return block("back", "paragraph", [rich("← "), mention(HOME, "Home")])
 
 
+def _page_under(page_id: str, parent_id: str) -> dict:
+    return {**page(page_id), "parent": {"type": "page_id", "page_id": parent_id}}
+
+
 def test_about_sync_auto_creates_research_page_under_home(notion_stub, tmp_path):
     target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
-    proj_page = {**page(PROJECTS), "parent": {"type": "workspace", "workspace": True}}
-    notion_stub.on("GET", rf"pages/{PROJECTS}", proj_page)
+    notion_stub.on("GET", rf"pages/{PROJECTS}", _page_under(PROJECTS, HOME))
+    notion_stub.on("GET", rf"pages/{RESEARCH_PAGE}", _page_under(RESEARCH_PAGE, HOME))
     notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(_home_with_old_links()))
     notion_stub.on("POST", r"pages", page(RESEARCH_PAGE))
     notion_stub.on("PATCH", r"blocks/p2", block("p2", "paragraph"))
@@ -282,6 +286,8 @@ def test_about_sync_removes_legacy_home_backlinks_from_projects_and_research(not
         rich(" · "),
         rich("Resume", link="https://github.com/u/r.pdf", bold=True),
     ])
+    notion_stub.on("GET", rf"pages/{PROJECTS}", _page_under(PROJECTS, HOME))
+    notion_stub.on("GET", rf"pages/{RESEARCH_PAGE}", _page_under(RESEARCH_PAGE, HOME))
     notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))
     notion_stub.on("GET", rf"blocks/{PROJECTS}/children", list_response([_home_backlink()]))
     notion_stub.on("GET", rf"blocks/{RESEARCH_PAGE}/children", list_response([_home_backlink()]))
@@ -299,8 +305,7 @@ def test_about_sync_removes_legacy_home_backlinks_from_projects_and_research(not
 
 def test_about_sync_dry_run_reports_research_page_creation_without_writing(notion_stub, tmp_path):
     target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
-    proj_page = {**page(PROJECTS), "parent": {"type": "workspace", "workspace": True}}
-    notion_stub.on("GET", rf"pages/{PROJECTS}", proj_page)
+    notion_stub.on("GET", rf"pages/{PROJECTS}", _page_under(PROJECTS, HOME))
     notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(_home_with_old_links()))
     notion_stub.on("GET", rf"blocks/{PROJECTS}/children", list_response([block("i1", "paragraph", [rich("Intro")])]))
 
@@ -323,6 +328,8 @@ def test_about_sync_reuses_configured_research_page_without_writes(notion_stub, 
         rich(" · "),
         rich("Resume", link="https://github.com/u/r.pdf", bold=True),
     ])
+    notion_stub.on("GET", rf"pages/{PROJECTS}", _page_under(PROJECTS, HOME))
+    notion_stub.on("GET", rf"pages/{RESEARCH_PAGE}", _page_under(RESEARCH_PAGE, HOME))
     notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))
     notion_stub.on("GET", rf"blocks/{PROJECTS}/children", list_response([block("i1", "paragraph", [rich("Intro")])]))
     notion_stub.on("GET", rf"blocks/{RESEARCH_PAGE}/children", list_response([]))
@@ -332,6 +339,94 @@ def test_about_sync_reuses_configured_research_page_without_writes(notion_stub, 
     assert report.errors == []
     assert report.changes[0].action == "unchanged"
     assert notion_stub.writes() == []
+
+
+def test_about_sync_moves_pages_out_of_blank_row_and_archives_stubs_and_row(notion_stub, tmp_path):
+    stub_id = "7" * 32
+    target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS, research_page=RESEARCH_PAGE)
+    home_blocks = _home_with_old_links()
+    home_blocks[2] = block("p2", "paragraph", [
+        rich("GitHub", link="https://github.com/u", bold=True),
+        rich(" · "),
+        mention(PROJECTS, "Projects", color="gray"),
+        rich(" · "),
+        mention(RESEARCH_PAGE, RESEARCH_PAGE_TITLE, color="gray"),
+        rich(" · "),
+        rich("Resume", link="https://github.com/u/r.pdf", bold=True),
+    ])
+    notion_stub.on("GET", rf"pages/{PROJECTS}", _page_under(PROJECTS, BLANK_ROW))
+    notion_stub.on("GET", rf"pages/{RESEARCH_PAGE}", _page_under(RESEARCH_PAGE, BLANK_ROW))
+    notion_stub.on("GET", rf"pages/{BLANK_ROW}", page(BLANK_ROW, {"Name": {"id": "t", "type": "title", "title": []}}))
+    notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))
+    notion_stub.on("GET", rf"blocks/{PROJECTS}/children", list_response([block("i1", "paragraph", [rich("Intro")])]))
+    notion_stub.on("GET", rf"blocks/{RESEARCH_PAGE}/children", list_response([]))
+    notion_stub.on("GET", rf"blocks/{BLANK_ROW}/children", list_response([
+        block(PROJECTS, "child_page", title="Projects"),
+        block(RESEARCH_PAGE, "child_page", title=RESEARCH_PAGE_TITLE),
+        block(stub_id, "child_page", title="Claude Wrapper"),
+    ]))
+    notion_stub.on("GET", rf"blocks/{stub_id}/children", list_response([
+        block("s1", "paragraph", [rich("Full write-up: "), mention("8" * 32, "AI Agent Wrapper")]),
+    ]))
+    notion_stub.on("POST", rf"pages/{PROJECTS}/move", page(PROJECTS))
+    notion_stub.on("POST", rf"pages/{RESEARCH_PAGE}/move", page(RESEARCH_PAGE))
+    notion_stub.on("PATCH", rf"pages/{stub_id}", page(stub_id))
+    notion_stub.on("PATCH", rf"pages/{BLANK_ROW}", page(BLANK_ROW))
+
+    report = _run_sync(tmp_path, target, Content(about=_about_with_research()), ChangeSet(about=True))
+
+    assert report.errors == []
+    assert [(c.method, c.path, c.body) for c in notion_stub.writes()] == [
+        ("POST", f"pages/{PROJECTS}/move", {"parent": {"type": "page_id", "page_id": HOME}}),
+        ("POST", f"pages/{RESEARCH_PAGE}/move", {"parent": {"type": "page_id", "page_id": HOME}}),
+        ("PATCH", f"pages/{stub_id}", {"archived": True}),
+        ("PATCH", f"pages/{BLANK_ROW}", {"archived": True}),
+    ]
+    assert report.changes[0].details == [
+        "move 'Projects' page under home page",
+        f"move '{RESEARCH_PAGE_TITLE}' page under home page",
+        "archive legacy stub 'Claude Wrapper'",
+        "archive empty legacy gallery row",
+    ]
+
+
+def test_about_sync_archives_legacy_stubs_under_home_but_keeps_real_pages(notion_stub, tmp_path):
+    stub_id, real_id = "7" * 32, "8" * 32
+    target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS, research_page=RESEARCH_PAGE)
+    home_blocks = _home_with_old_links()
+    home_blocks[2] = block("p2", "paragraph", [
+        rich("GitHub", link="https://github.com/u", bold=True),
+        rich(" · "),
+        mention(PROJECTS, "Projects", color="gray"),
+        rich(" · "),
+        mention(RESEARCH_PAGE, RESEARCH_PAGE_TITLE, color="gray"),
+        rich(" · "),
+        rich("Resume", link="https://github.com/u/r.pdf", bold=True),
+    ])
+    home_blocks.insert(3, block(stub_id, "child_page", title="Movie Idea Generator"))
+    home_blocks.insert(4, block(real_id, "child_page", title="Notes"))
+    home_blocks.insert(5, block(PROJECTS, "child_page", title="Projects"))
+    home_blocks.insert(6, block(RESEARCH_PAGE, "child_page", title=RESEARCH_PAGE_TITLE))
+    notion_stub.on("GET", rf"pages/{PROJECTS}", _page_under(PROJECTS, HOME))
+    notion_stub.on("GET", rf"pages/{RESEARCH_PAGE}", _page_under(RESEARCH_PAGE, HOME))
+    notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))
+    notion_stub.on("GET", rf"blocks/{PROJECTS}/children", list_response([block("i1", "paragraph", [rich("Intro")])]))
+    notion_stub.on("GET", rf"blocks/{RESEARCH_PAGE}/children", list_response([]))
+    notion_stub.on("GET", rf"blocks/{stub_id}/children", list_response([
+        block("s1", "paragraph", [rich("Full write-up: "), mention("6" * 32, "Movie Idea Generator")]),
+    ]))
+    notion_stub.on("GET", rf"blocks/{real_id}/children", list_response([
+        block("r1", "paragraph", [rich("Real notes I want to keep.")]),
+    ]))
+    notion_stub.on("PATCH", rf"pages/{stub_id}", page(stub_id))
+
+    report = _run_sync(tmp_path, target, Content(about=_about_with_research()), ChangeSet(about=True))
+
+    assert report.errors == []
+    assert [(c.method, c.path, c.body) for c in notion_stub.writes()] == [
+        ("PATCH", f"pages/{stub_id}", {"archived": True}),
+    ]
+    assert report.changes[0].details == ["archive legacy stub 'Movie Idea Generator'"]
 
 
 def test_about_sync_renames_legacy_research_papers_page_to_paper_reviews(notion_stub, tmp_path):
@@ -347,6 +442,8 @@ def test_about_sync_renames_legacy_research_papers_page_to_paper_reviews(notion_
         rich("Resume", link="https://github.com/u/r.pdf", bold=True),
     ])
     home_blocks.append(block(RESEARCH_PAGE, "child_page", title="Research Papers"))
+    notion_stub.on("GET", rf"pages/{PROJECTS}", _page_under(PROJECTS, HOME))
+    notion_stub.on("GET", rf"pages/{RESEARCH_PAGE}", _page_under(RESEARCH_PAGE, HOME))
     notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))
     notion_stub.on("GET", rf"blocks/{PROJECTS}/children", list_response([block("i1", "paragraph", [rich("Intro")])]))
     notion_stub.on("GET", rf"blocks/{RESEARCH_PAGE}/children", list_response([]))
