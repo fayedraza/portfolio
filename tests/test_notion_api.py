@@ -107,3 +107,24 @@ def test_archive_page_only_sets_archived(fake_notion):
 def test_unknown_route_is_an_error_not_a_network_call(fake_notion):
     with pytest.raises(APIResponseError):
         Notion(TOKEN, VERSION).retrieve_page("missing")
+
+
+def test_list_custom_emojis_paginates(fake_notion):
+    fake_notion.add(
+        "GET", "custom_emojis",
+        _page([{"id": "e1", "name": "github"}], cursor="c2"),
+        _page([{"id": "e2", "name": "linkedin"}]),
+    )
+    emojis = Notion(TOKEN, VERSION).list_custom_emojis()
+    assert [e["name"] for e in emojis] == ["github", "linkedin"]
+    first, second = fake_notion.calls("GET", "custom_emojis")
+    assert first.query == {"page_size": "100"}
+    assert second.query == {"page_size": "100", "start_cursor": "c2"}
+
+
+def test_list_custom_emojis_filters_by_name(fake_notion):
+    fake_notion.add("GET", "custom_emojis", _page([{"id": "e1", "name": "github"}]))
+    filtered = Notion(TOKEN, VERSION).list_custom_emojis(name="github")
+    assert filtered == [{"id": "e1", "name": "github"}]
+    (req,) = fake_notion.calls("GET", "custom_emojis")
+    assert req.query == {"page_size": "100", "name": "github"}

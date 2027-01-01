@@ -37,7 +37,7 @@ from .mapping import (
 )
 from .notion_api import Notion
 from .report import Report
-from .richtext import mentioned_page_id, page_mention, plain_rich_text, signature, to_plain
+from .richtext import custom_emoji_name, mentioned_page_id, page_mention, plain_rich_text, signature, to_plain
 
 ABOUT_STOP_TYPES = {"child_database", "child_page"}
 MASS_ARCHIVE_LIMIT = 3
@@ -112,6 +112,7 @@ class Syncer:
         self._project_links: dict[str, str] | None = None
         self._research_page: str | None = None
         self._research_pages_cache: dict[str, str] | None = None
+        self._custom_emojis: dict[str, str] | None = None
 
     # ------------------------------------------------------------------ run
     def run(self, cs: ChangeSet, report: Report) -> None:
@@ -304,6 +305,37 @@ class Syncer:
             }
         return self._research_pages_cache
 
+    def _resolve_custom_emojis(self, names: list[str]) -> dict[str, str]:
+        """Resolve requested workspace custom emoji names to {name_lower: id}."""
+        if not names:
+            return {}
+        if self._custom_emojis is None:
+            try:
+                emojis = self.notion.list_custom_emojis()
+            except Exception as exc:
+                self.report.warnings.append(
+                    f"about: could not list Notion custom emojis ({type(exc).__name__}: {exc}); "
+                    "custom link icons skipped."
+                )
+                self._custom_emojis = {}
+            else:
+                self._custom_emojis = {
+                    str(e["name"]).strip().casefold(): str(e["id"])
+                    for e in emojis
+                    if e.get("name") and e.get("id")
+                }
+        resolved: dict[str, str] = {}
+        for name in dict.fromkeys(names):
+            emoji_id = self._custom_emojis.get(name.casefold())
+            if emoji_id:
+                resolved[name.casefold()] = emoji_id
+            else:
+                self.report.warnings.append(
+                    f"about: custom emoji ':{name}:' was not found in Notion; "
+                    "upload it in Notion Settings → Emoji to show this icon."
+                )
+        return resolved
+
     # --------------------------------------------------------------- about
     def _sync_about(self) -> None:
         about = self.content.about
@@ -314,6 +346,8 @@ class Syncer:
             research_page_id, research_created = self._resolve_research_page(create=True)
             if research_page_id is None:
                 research_page_id = _PENDING_RESEARCH_PAGE
+        custom_names = [n for link in about.links if (n := custom_emoji_name(link.icon))]
+        custom_emojis = self._resolve_custom_emojis(custom_names)
         pre: list[dict] = []
         for block in self.notion.children(home):
             if block.get("type") in ABOUT_STOP_TYPES:
@@ -321,7 +355,7 @@ class Syncer:
             pre.append(block)
         files = [b for b in pre if b.get("type") == "file"]
         pre = [b for b in pre if b.get("type") != "file"]
-        desired = about_blocks(about, self.target, research_page=research_page_id)
+        desired = about_blocks(about, self.target, research_page=research_page_id, custom_emojis=custom_emojis)
 
         def rich_of(block: dict) -> list[dict]:
             return (block.get(block.get("type"), {}) or {}).get("rich_text", [])

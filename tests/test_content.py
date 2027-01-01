@@ -98,10 +98,71 @@ def test_parse_about_paragraphs_and_links():
     about = parse_about(ABOUT_MD)
     assert about.heading == "About me"
     assert about.paragraphs == ("I build things with Python.", "I study things.")
-    assert [(link.label, link.url, link.notion_page) for link in about.links] == [
-        ("GitHub", "https://github.com/u", None),
-        ("Projects", None, "projects"),
+    assert [(link.label, link.url, link.notion_page, link.icon) for link in about.links] == [
+        ("GitHub", "https://github.com/u", None, None),
+        ("Projects", None, "projects", None),
     ]
+
+
+def test_about_link_icon_renders_before_url():
+    about = parse_about(
+        "---\nheading: About Me\nlinks:\n"
+        "  - { label: GitHub, icon: '🐙', url: 'https://github.com/u' }\n"
+        "  - { label: Projects, notion_page: projects }\n"
+        "---\nHello.\n"
+    )
+    assert about.links[0].icon == "🐙"
+    assert about.links[1].icon is None
+    blocks = about_blocks(about, Target("staging", "h", "p", "g", "c"))
+    _, runs = blocks[-1]
+    assert [
+        (r.get("type"), (r.get("text") or {}).get("content"), ((r.get("text") or {}).get("link") or {}).get("url"))
+        for r in runs
+    ] == [
+        ("text", "🐙 ", None),
+        ("text", "GitHub", "https://github.com/u"),
+        ("text", " · ", None),
+        ("mention", None, None),
+    ]
+
+
+def test_about_link_custom_emoji_renders_mention_or_omits_when_missing():
+    from portfolio_sync.richtext import signature
+
+    about = parse_about(
+        "---\nheading: About Me\nlinks:\n"
+        "  - { label: GitHub, icon: ':github:', url: 'https://github.com/u' }\n"
+        "  - { label: LinkedIn, icon: ':linkedin:', url: 'https://www.linkedin.com/in/u' }\n"
+        "---\nHello.\n"
+    )
+    emoji_id = "45ce454c-d427-4f53-9489-e5d0f3d1db6b"
+    blocks = about_blocks(
+        about, Target("staging", "h", "p", "g", "c"), custom_emojis={"github": emoji_id}
+    )
+    _, runs = blocks[-1]
+    assert runs[0] == {
+        "type": "mention",
+        "mention": {"type": "custom_emoji", "custom_emoji": {"id": emoji_id}},
+    }
+    assert runs[1]["text"]["content"] == " "
+    assert runs[2]["text"] == {"content": "GitHub", "link": {"url": "https://github.com/u"}}
+    # Missing :linkedin: is omitted rather than rendered as literal ":linkedin:"
+    assert runs[3]["text"]["content"] == " · "
+    assert runs[4]["text"] == {"content": "LinkedIn", "link": {"url": "https://www.linkedin.com/in/u"}}
+
+    # Signature matches Notion's read-back shape (which adds name, url, plain_text)
+    readback = [
+        {
+            "type": "mention",
+            "mention": {"type": "custom_emoji", "custom_emoji": {"id": emoji_id, "name": "github", "url": "https://x"}},
+            "plain_text": ":github:",
+        },
+        {"type": "text", "text": {"content": " ", "link": None}, "plain_text": " "},
+        {"type": "text", "text": {"content": "GitHub", "link": {"url": "https://github.com/u"}}},
+        {"type": "text", "text": {"content": " · ", "link": None}},
+        {"type": "text", "text": {"content": "LinkedIn", "link": {"url": "https://www.linkedin.com/in/u"}}},
+    ]
+    assert signature(runs) == signature(readback)
 
 
 @pytest.mark.parametrize(
