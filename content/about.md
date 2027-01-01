@@ -2,7 +2,7 @@
 heading: About Me
 links:
 - label: GitHub
-  icon: 🐙
+  icon: ":github:"
   url: https://github.com/fayedraza
 - label: Projects
   notion_page: projects
@@ -12,7 +12,7 @@ links:
   icon: 📋
   url: https://github.com/fayedraza/portfolio/blob/main/content/resume/Fayed_Raza_Resume.pdf
 - label: LinkedIn
-  icon: 💼
+  icon: ":linkedin:"
   url: https://www.linkedin.com/in/fayed-raza
 - label: Email
   icon: ✉️

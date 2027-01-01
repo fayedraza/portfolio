@@ -6,7 +6,9 @@ from urllib.parse import urlparse
 
 from .config import Target
 from .content import About, CareerEntry, Project, ResearchPaper
-from .richtext import inline_rich_text, page_mention, plain_rich_text, text_runs
+from .richtext import (
+    custom_emoji_mention, custom_emoji_name, inline_rich_text, page_mention, plain_rich_text, text_runs,
+)
 
 # Property names as they exist in Notion today (see the researcher's map).
 NAME, SUMMARY, STATUS, DATES = "Name", "Summary", "Status", "Dates"
@@ -149,7 +151,11 @@ def block_payload(block_type: str, rich: list[dict]) -> dict:
 
 
 def about_blocks(
-    about: About, target: Target, *, research_page: str | None = None
+    about: About,
+    target: Target,
+    *,
+    research_page: str | None = None,
+    custom_emojis: dict[str, str] | None = None,
 ) -> list[tuple[str, list[dict]]]:
     blocks: list[tuple[str, list[dict]]] = [("heading_2", inline_rich_text(about.heading))]
     for p in about.paragraphs:
@@ -160,11 +166,19 @@ def about_blocks(
         ))
     if about.links:
         rich: list[dict] = []
+        emojis = {k.casefold(): v for k, v in (custom_emojis or {}).items()}
         for i, link in enumerate(about.links):
             if i:
                 rich += text_runs(" · ")
             if link.icon:
-                rich += text_runs(f"{link.icon} ")
+                name = custom_emoji_name(link.icon)
+                if name:
+                    emoji_id = emojis.get(name.casefold())
+                    if emoji_id:
+                        rich.append(custom_emoji_mention(emoji_id))
+                        rich += text_runs(" ")
+                else:
+                    rich += text_runs(f"{link.icon} ")
             if link.url:
                 rich += text_runs(link.label, link=link.url)
             else:

@@ -62,8 +62,8 @@
         "icon": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 16,
-          "description": "Optional emoji shown before the link label."
+          "maxLength": 64,
+          "description": "Optional Unicode emoji or :custom_emoji: name shown before the link label."
         },
         "url": { "$ref": "#/$defs/webOrEmailUrl" },
         "notion_page": {
