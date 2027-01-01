@@ -274,13 +274,13 @@ def test_about_sync_removes_legacy_home_backlinks_from_projects_and_research(not
     target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS, research_page=RESEARCH_PAGE)
     home_blocks = _home_with_old_links()
     home_blocks[2] = block("p2", "paragraph", [
-        rich("GitHub", link="https://github.com/u"),
+        rich("GitHub", link="https://github.com/u", bold=True),
         rich(" · "),
         mention(PROJECTS, "Projects"),
         rich(" · "),
         mention(RESEARCH_PAGE, RESEARCH_PAGE_TITLE),
         rich(" · "),
-        rich("Resume", link="https://github.com/u/r.pdf"),
+        rich("Resume", link="https://github.com/u/r.pdf", bold=True),
     ])
     notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))
     notion_stub.on("GET", rf"blocks/{PROJECTS}/children", list_response([_home_backlink()]))
@@ -315,13 +315,13 @@ def test_about_sync_reuses_configured_research_page_without_writes(notion_stub, 
     target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS, research_page=RESEARCH_PAGE)
     home_blocks = _home_with_old_links()
     home_blocks[2] = block("p2", "paragraph", [
-        rich("GitHub", link="https://github.com/u"),
+        rich("GitHub", link="https://github.com/u", bold=True),
         rich(" · "),
         mention(PROJECTS, "Projects"),
         rich(" · "),
         mention(RESEARCH_PAGE, RESEARCH_PAGE_TITLE),
         rich(" · "),
-        rich("Resume", link="https://github.com/u/r.pdf"),
+        rich("Resume", link="https://github.com/u/r.pdf", bold=True),
     ])
     notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))
     notion_stub.on("GET", rf"blocks/{PROJECTS}/children", list_response([block("i1", "paragraph", [rich("Intro")])]))
@@ -338,13 +338,13 @@ def test_about_sync_renames_legacy_research_papers_page_to_paper_reviews(notion_
     target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
     home_blocks = _home_with_old_links()
     home_blocks[2] = block("p2", "paragraph", [
-        rich("GitHub", link="https://github.com/u"),
+        rich("GitHub", link="https://github.com/u", bold=True),
         rich(" · "),
         mention(PROJECTS, "Projects"),
         rich(" · "),
         mention(RESEARCH_PAGE, "Research Papers"),
         rich(" · "),
-        rich("Resume", link="https://github.com/u/r.pdf"),
+        rich("Resume", link="https://github.com/u/r.pdf", bold=True),
     ])
     home_blocks.append(block(RESEARCH_PAGE, "child_page", title="Research Papers"))
     notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))

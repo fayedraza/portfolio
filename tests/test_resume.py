@@ -263,7 +263,7 @@ def test_resume_page_is_idempotent_when_pdf_matches(notion_stub, settings, monke
         block("h1", "heading_2", [rich("About Me")]),
         block("p1", "paragraph", [rich("Hi.")]),
         block("p2", "paragraph", [
-            rich("GitHub", link="https://github.com/u"),
+            rich("GitHub", link="https://github.com/u", bold=True),
             rich(" · "),
             mention(resume_page, "Resume"),
         ]),
@@ -327,7 +327,7 @@ def test_direct_pdf_resume_link_archives_unused_resume_child_page(notion_stub, s
     blocks = [
         block("h1", "heading_2", [rich("About Me")]),
         block("p1", "paragraph", [rich("Hi.")]),
-        block("p2", "paragraph", [rich("📋 "), rich("Resume", link="https://fayedraza.github.io/portfolio/Me.pdf")]),
+        block("p2", "paragraph", [rich("📋 "), rich("Resume", link="https://fayedraza.github.io/portfolio/Me.pdf", bold=True)]),
         block("db", "child_database", title="My projects"),
         block(old_resume_page, "child_page", title="Resume"),
     ]
