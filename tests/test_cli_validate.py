@@ -111,3 +111,12 @@ def test_validate_rejects_unknown_front_matter_field(tmp_path, capsys):
     _, err = capsys.readouterr()
     assert code == 1
     assert "Validation failed" in err
+
+
+def test_committed_about_uses_pdf_resume_not_github_link():
+    from portfolio_sync.content import parse_about
+
+    about = parse_about((CONTENT / "about.md").read_text(encoding="utf-8"))
+    assert about.resume == "content/resume/Fayed_Raza_Resume.pdf"
+    assert (ROOT / about.resume).is_file()
+    assert all(link.label.strip().casefold() != "resume" for link in about.links)

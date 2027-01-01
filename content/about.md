@@ -8,9 +8,6 @@ links:
   notion_page: projects
 - label: Paper Reviews
   notion_page: research
-- label: Resume
-  icon: 📋
-  url: https://github.com/fayedraza/portfolio/blob/main/content/resume/Fayed_Raza_Resume.pdf
 - label: LinkedIn
   icon: ":linkedin:"
   url: https://www.linkedin.com/in/fayed-raza
