@@ -284,21 +284,6 @@ class Syncer:
                 if not self.dry_run:
                     self.notion.delete_block(blocks[0]["id"])
 
-    def _ensure_page_under_home(self, page_id: str, label: str, details: list[str]) -> str | None:
-        """Move a managed page directly under home_page if it sits inside another page.
-
-        Returns the previous parent page ID if moved (or planned in dry-run), else None.
-        """
-        page = self.notion.retrieve_page(page_id)
-        parent = page.get("parent") or {}
-        parent_id = parent.get("page_id") if parent.get("type") == "page_id" else None
-        if not parent_id or _norm(parent_id) == _norm(self.target.home_page):
-            return None
-        details.append(f"move '{label}' page under home page")
-        if not self.dry_run:
-            self.notion.move_page(page_id, self.target.home_page)
-        return parent_id
-
     def _archive_legacy_stubs(self, blocks: list[dict], protected: set[str], details: list[str]) -> set[str]:
         """Archive 1-line 'Full write-up: <mention>' stub child pages; returns normalized archived IDs."""
         archived: set[str] = set()
@@ -316,23 +301,6 @@ class Syncer:
             if not self.dry_run:
                 self.notion.archive_page(block["id"])
         return archived
-
-    def _cleanup_legacy_container(self, container_id: str, protected: set[str], details: list[str]) -> None:
-        """Archive legacy stubs inside a vacated container, and archive the container if it's a blank row."""
-        children = self.notion.children(container_id)
-        archived_stubs = self._archive_legacy_stubs(children, protected, details)
-        remaining = [
-            b for b in children
-            if _norm(b["id"]) not in protected and _norm(b["id"]) not in archived_stubs
-        ]
-        if remaining:
-            return
-        container = self.notion.retrieve_page(container_id)
-        plain = page_plain(container)
-        if not (plain.get(NAME) or "").strip() and not (plain.get(KEY) or "").strip():
-            details.append("archive empty legacy gallery row")
-            if not self.dry_run:
-                self.notion.archive_page(container_id)
 
     def _resolve_research_page(self, *, create: bool) -> tuple[str | None, bool]:
         """Find or create 'Paper Reviews', preferring configured research_page ID."""
@@ -595,18 +563,7 @@ class Syncer:
             protected.add(_norm(resume_page_id))
         for page_id in unused_resume_pages:
             protected.add(_norm(page_id))
-        legacy_containers: dict[str, str] = {}
-        if uses_projects:
-            old_parent = self._ensure_page_under_home(self.target.projects_page, "Projects", details)
-            if old_parent:
-                legacy_containers[_norm(old_parent)] = old_parent
-        if uses_research and research_page_id and research_page_id != _PENDING_RESEARCH_PAGE:
-            old_parent = self._ensure_page_under_home(research_page_id, RESEARCH_PAGE_TITLE, details)
-            if old_parent:
-                legacy_containers[_norm(old_parent)] = old_parent
         self._archive_legacy_stubs(home_children, protected, details)
-        for container_id in legacy_containers.values():
-            self._cleanup_legacy_container(container_id, protected, details)
         self.report.add("about", "update" if details else "unchanged", details)
 
     def _resume_plan(self, files: list[dict]) -> tuple[Path | None, list[dict]]:
