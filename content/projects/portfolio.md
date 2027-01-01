@@ -9,7 +9,7 @@ dates:
 language: Python
 topics: [Web]
 github: https://github.com/fayedraza/portfolio
-front_image: https://images.unsplash.com/photo-1585776245991-cf89dd7fc73a?q=80&w=1200&auto=format&fit=crop
+front_image: https://images.unsplash.com/photo-1733878860275-d1692966ccf4?q=80&w=1200&auto=format&fit=crop
 manage_subpages: false
 ---
 ## What is it?
