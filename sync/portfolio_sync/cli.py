@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -11,6 +12,14 @@ from .changes import diff_changeset, full_changeset, offline_changes
 from .config import ConfigError, Settings, load_settings
 from .content import load_content, validate
 from .report import Report
+from .research_agent import (
+    DEFAULT_GEMINI_MODEL,
+    GeminiResearchAgent,
+    GoogleDriveClient,
+    ResearchAgentError,
+    ingest_research,
+    service_account_token,
+)
 
 WATCHED = ["content", "config"]
 
@@ -193,6 +202,62 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ingest_research(args: argparse.Namespace) -> int:
+    root = Path(args.repo).resolve()
+    settings = load_settings(root)
+    folder_id = args.folder_id or os.environ.get("GOOGLE_DRIVE_FOLDER_ID") or None
+    doc_id = args.doc_id or None
+    if not doc_id and not folder_id:
+        raise ConfigError("set --folder-id or GOOGLE_DRIVE_FOLDER_ID (or pass --doc-id)")
+
+    api_key = os.environ.get("GEMINI_API_KEY") or ""
+    if not api_key:
+        raise ConfigError("GEMINI_API_KEY is not set")
+
+    access_token = os.environ.get("GOOGLE_DRIVE_ACCESS_TOKEN") or ""
+    if not access_token:
+        sa_json = os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON") or ""
+        if not sa_json:
+            raise ConfigError("GOOGLE_SERVICE_ACCOUNT_JSON is not set")
+        access_token = service_account_token(sa_json)
+
+    model = args.model or os.environ.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
+    skip_ids = {s.strip() for s in (args.skip_ids or "").split(",") if s.strip()}
+
+    drive = GoogleDriveClient(access_token)
+    agent = GeminiResearchAgent(api_key, model=model)
+    try:
+        items = ingest_research(
+            root=root,
+            drive=drive,
+            agent=agent,
+            allowed=settings.allowed,
+            folder_id=folder_id,
+            doc_id=doc_id,
+            skip_ids=skip_ids,
+            dry_run=args.dry_run,
+            fetch_arxiv=not args.no_arxiv,
+        )
+    finally:
+        drive.close()
+        agent.close()
+
+    if args.output_json:
+        Path(args.output_json).write_text(
+            json.dumps([item.to_dict() for item in items], indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    if not items:
+        print("No new research Google Docs found.")
+        return 0
+    verb = "Would ingest" if args.dry_run else "Ingested"
+    print(f"{verb} {len(items)} research paper(s):")
+    for item in items:
+        print(f"  - {item.title} -> {item.source} (doc: {item.doc_name})")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="portfolio-sync",
@@ -224,15 +289,32 @@ def build_parser() -> argparse.ArgumentParser:
                        help="preview: include uncommitted content/config changes (markers are not moved)")
         p.add_argument("--allow-mass-archive", action="store_true",
                        help="allow archiving more than 3 rows, or every keyed row of a database")
+    ingest = sub.add_parser(
+        "ingest-research",
+        help="read new Google Docs from Drive, draft content/research/<key>.md via Gemini, and validate",
+    )
+    ingest.add_argument("--folder-id", help="Google Drive folder ID (or GOOGLE_DRIVE_FOLDER_ID)")
+    ingest.add_argument("--doc-id", help="ingest one specific Google Doc ID (ad-hoc)")
+    ingest.add_argument("--model", help=f"Gemini model name (default: {DEFAULT_GEMINI_MODEL} or GEMINI_MODEL)")
+    ingest.add_argument("--skip-ids", help="comma-separated Google Doc IDs to skip")
+    ingest.add_argument("--dry-run", action="store_true", help="draft and validate without writing files")
+    ingest.add_argument("--no-arxiv", action="store_true", help="skip arXiv metadata lookup")
+    ingest.add_argument("--output-json", help="write ingested paper metadata as JSON to this path")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    handlers = {"validate": cmd_validate, "status": cmd_status, "sync": cmd_sync, "plan": cmd_sync}
+    handlers = {
+        "validate": cmd_validate,
+        "status": cmd_status,
+        "sync": cmd_sync,
+        "plan": cmd_sync,
+        "ingest-research": cmd_ingest_research,
+    }
     try:
         return handlers[args.command](args)
-    except (ConfigError, gitops.GitError) as exc:
+    except (ConfigError, ResearchAgentError, gitops.GitError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
