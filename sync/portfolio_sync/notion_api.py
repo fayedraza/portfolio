@@ -83,13 +83,22 @@ class Notion:
             body["children"] = children
         return self._call("POST", "pages", body=body)
 
-    def create_child_page(self, parent_page_id: str, title_rich: list[dict], *, icon: dict | None = None) -> dict:
+    def create_child_page(
+        self,
+        parent_page_id: str,
+        title_rich: list[dict],
+        *,
+        icon: dict | None = None,
+        children: list[dict] | None = None,
+    ) -> dict:
         body: dict[str, Any] = {
             "parent": {"type": "page_id", "page_id": parent_page_id},
             "properties": {"title": {"title": title_rich}},
         }
         if icon:
             body["icon"] = icon
+        if children:
+            body["children"] = children
         return self._call("POST", "pages", body=body)
 
     def update_page(self, page_id: str, *, properties: dict | None = None, icon: dict | None = None) -> dict:

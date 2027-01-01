@@ -301,6 +301,7 @@ _SYSTEM_PROMPT = """You turn a software engineer's personal Google Doc review no
 
 Rules:
 - Preserve every main point, critique, and insight from the user's Google Doc notes faithfully in clear, natural Markdown (`##` / `###` headings, paragraphs, `-` bullets with **bold lead-ins**, tables, quotes, code fences).
+- Write from the perspective of a reviewer summarizing and describing the paper (e.g. "the authors introduce...", "the paper proposes..."), never as if the user authored the paper.
 - Do NOT include a top-level `# Title` or frontmatter in `body` (the renderer adds the title and metadata header automatically).
 - Do NOT fabricate authors, benchmarks, or results that are not in the Google Doc or verified arXiv metadata. Leave optional fields empty if unknown.
 - `key` must be lowercase words joined by single hyphens (a-z, 0-9, '-'), short and descriptive, and must not collide with any existing key.

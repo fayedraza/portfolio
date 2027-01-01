@@ -165,6 +165,7 @@ def test_about_accepts_research_notion_page():
 
 def test_research_markdown_renders_metadata_and_body():
     md = research_markdown(make_paper())
+    assert "**Paper review & summary**" in md
     assert "**Authors:** Ashish Vaswani, Noam Shazeer" in md
     assert "**Venue:** NeurIPS 2017 · **Date:** 2017-06-12" in md
     assert "**Topics:** Transformers, NLP" in md
@@ -253,6 +254,8 @@ def test_about_sync_auto_creates_research_page_next_to_projects(notion_stub, tmp
     assert create.body["parent"] == {"type": "page_id", "page_id": BLANK_ROW}
     assert create.body["properties"]["title"]["title"][0]["text"]["content"] == RESEARCH_PAGE_TITLE
     assert create.body["icon"] == {"type": "emoji", "emoji": RESEARCH_PAGE_ICON}
+    intro = create.body["children"][0]["paragraph"]["rich_text"][0]["text"]["content"]
+    assert "reviewed, and described" in intro
 
     (patch,) = notion_stub.find("PATCH", r"blocks/p2")
     mentions = [

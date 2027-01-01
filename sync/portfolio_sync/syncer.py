@@ -45,6 +45,9 @@ LINKED_WRITEUP_PREFIX = "Full write-up:"
 RESUME_LABEL = "Resume"  # shown on the page instead of the file name
 RESEARCH_PAGE_TITLE = "Research Papers"
 RESEARCH_PAGE_ICON = "📄"
+RESEARCH_PAGE_INTRO = (
+    "Research papers I've read, reviewed, and described in my own words — along with key takeaways and notes."
+)
 _PENDING_RESEARCH_PAGE = "new-research-page"
 
 
@@ -275,7 +278,10 @@ class Syncer:
         if self.dry_run:
             return None, True
         created = self.notion.create_child_page(
-            container_id, plain_rich_text(RESEARCH_PAGE_TITLE), icon=emoji_icon(RESEARCH_PAGE_ICON)
+            container_id,
+            plain_rich_text(RESEARCH_PAGE_TITLE),
+            icon=emoji_icon(RESEARCH_PAGE_ICON),
+            children=[block_payload("paragraph", plain_rich_text(RESEARCH_PAGE_INTRO))],
         )
         self._research_page = created["id"]
         self._research_pages_cache = {}
