@@ -419,9 +419,18 @@ def load_content(root: Path) -> tuple[Content, list[str]]:
     if about_file.is_file():
         try:
             content.about = parse_about(about_file.read_text(encoding="utf-8"))
-            problem = content.about.resume and resume_problem(root, content.about.resume)
-            if problem:
-                errors.append(problem)
+            if content.about.resume:
+                problem = resume_problem(root, content.about.resume)
+                if problem:
+                    errors.append(problem)
+            else:
+                resume_dir = root / RESUME_DIR
+                pdfs = sorted(p.name for p in resume_dir.glob("*.pdf")) if resume_dir.is_dir() else []
+                if pdfs:
+                    errors.append(
+                        f"{ABOUT_PATH}: 'resume' is not set, but {RESUME_DIR}/{pdfs[0]} exists; "
+                        f"set 'resume: {RESUME_DIR}/{pdfs[0]}' so it is uploaded as a PDF in Notion"
+                    )
         except ContentError as exc:
             errors.append(str(exc))
     projects_dir = root / PROJECTS_DIR
@@ -498,6 +507,14 @@ def validate(content: Content, allowed: dict[str, list[str]]) -> list[str]:
                 f"{where}: '{value}' is not an allowed {kind} ({', '.join(options)}). "
                 "Add the option in Notion and in config/notion.yaml first."
             )
+
+    if content.about:
+        for link in content.about.links:
+            if link.label.strip().casefold() == "resume":
+                errors.append(
+                    f"{ABOUT_PATH}: 'Resume' must be uploaded as a PDF via the 'resume:' field "
+                    f"(in {RESUME_DIR}/), not linked under 'links:'."
+                )
 
     for p in content.projects.values():
         check(p.status, "status", p.source)
