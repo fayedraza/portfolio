@@ -10,7 +10,7 @@ dates:
 language: Python
 topics: [AI agents, Web]
 github: https://github.com/fayedraza/ai-agent-wrapper
-front_image: https://raw.githubusercontent.com/fayedraza/ai-agent-wrapper/main/docs/images/readme/canvas.png
+front_image: https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-canvas.png
 manage_subpages: true
 ---
 <!-- notion:keep 447d0721050a81f3bfd9fe20f5f583ba uploaded image -->
@@ -21,7 +21,7 @@ AI Agent Wrapper (formerly Claude Wrapper) is a web app that runs on your own co
 
 It replaces tedious command-line workflows with a single visual interface featuring side-by-side diff previews and one-click actions. A toggle in the workspace lets you switch anytime between **Agentic workflow** (for new projects and multi-step features) and **Regular chat** (for quick questions and smaller, targeted updates without full planning overhead), making it practical for any task size.
 
-![The run canvas, with finished, working and planned agents. Screenshots show the real app with a made-up project and figures.](https://raw.githubusercontent.com/fayedraza/ai-agent-wrapper/main/docs/images/readme/canvas.png)
+![The run canvas, with finished, working and planned agents. Screenshots show the real app with a made-up project and figures.](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-canvas.png)
 
 ## What does it do?
 
@@ -60,13 +60,19 @@ The comparison also explains the main idea: you don't have to fly every plane yo
 
 ![Switching between Agentic workflow for larger features and Regular chat for smaller updates](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-workflow-diagram.png)
 
-After choosing a project and model, toggle between **Regular chat** and **Agentic workflow** depending on the size of the job. For smaller updates or quick questions, **Regular chat** gives you a direct multi-turn conversation with optional repo and custom-file context, streams proposed file changes side by side, and goes straight to safe file review and GitHub push. For new projects or larger features, **Agentic workflow** follows the full five-step flow below.
+After choosing a project and model, toggle between **Regular chat** and **Agentic workflow** depending on the size of the job.
+
+### Quick updates: Regular chat
+
+For smaller updates or quick questions, switch the toggle to **Regular chat**. You get a direct multi-turn conversation with optional repo and custom-file context, streaming replies, and proposed file diffs side by side — so you can review, write, and push to GitHub without spinning up a full multi-agent plan.
+
+![Multi-turn Regular chat showing the workspace mode toggle, custom file context, and side-by-side proposed file diffs](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-chat.png)
 
 ### 1. Plan
 
-Describe the task in plain language and pick your model. Either decompose the task straight into agents or turn on **Plan with BMad** to draft and approve a spec (stories and acceptance criteria) first, before agents are planned along with an estimate of tokens, time and cost.
+For new projects or larger features, switch to **Agentic workflow**, describe the task in plain language, and pick your model. Either decompose the task straight into agents or turn on **Plan with BMad** to draft and approve a spec (stories and acceptance criteria) first, before agents are planned along with an estimate of tokens, time and cost.
 
-![A task and the agents proposed for it](https://raw.githubusercontent.com/fayedraza/ai-agent-wrapper/main/docs/images/readme/plan.png)
+![A task and the agents proposed for it, with the Agentic workflow and Regular chat toggle, Plan with BMad switch, and per-agent model selector](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-plan.png)
 
 ### 2. Approve
 
@@ -76,13 +82,13 @@ Choose which files and MCP servers each agent may use.
 
 Follow the run on the canvas or the list. When an agent needs a decision, it stops and asks.
 
-![An agent's question, with options to decide or to ask for something first](https://raw.githubusercontent.com/fayedraza/ai-agent-wrapper/main/docs/images/readme/question.png)
+![An agent's question, with options to decide or to ask for something first](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-question.png)
 
 ### 4. Review the files
 
 See what is new and what changes, and choose what to save. You can then push it to GitHub.
 
-![Proposed files, with lines added and removed](https://raw.githubusercontent.com/fayedraza/ai-agent-wrapper/main/docs/images/readme/review-files.png)
+![Proposed files, with lines added and removed](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-review-files.png)
 
 ### 5. Look back
 
