@@ -10,8 +10,8 @@ heading: About me
 # production). Supported notion_page values: `projects`, `research`.
 links:
   - { label: GitHub, url: "https://github.com/your-username" }
-  - { label: LinkedIn, url: "https://www.linkedin.com/in/fayed-raza" }
-  - { label: Email, url: "mailto:fayed.raza@outlook.com" }
+  - { label: LinkedIn, url: "https://www.linkedin.com/in/your-username" }
+  - { label: Email, url: "mailto:you@example.com" }
   - { label: Projects, notion_page: projects }
   - { label: Research Papers, notion_page: research }
 
