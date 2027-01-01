@@ -10,6 +10,8 @@ heading: About me
 # production). The only notion_page value supported now is `projects`.
 links:
   - { label: GitHub, url: "https://github.com/your-username" }
+  - { label: LinkedIn, url: "https://www.linkedin.com/in/fayed-raza" }
+  - { label: Email, url: "mailto:fayed.raza@outlook.com" }
   - { label: Projects, notion_page: projects }
 ---
 First paragraph: what you do now, where, and with which technologies.
