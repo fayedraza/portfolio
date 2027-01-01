@@ -12,6 +12,8 @@ github: https://github.com/fayedraza/portfolio
 front_image: https://images.unsplash.com/photo-1733878860275-d1692966ccf4?q=80&w=1200&auto=format&fit=crop
 manage_subpages: false
 ---
+![Photo by [Dollar Gill](https://unsplash.com/@dollargill) on [Unsplash](https://unsplash.com/photos/a-stack-of-different-colored-folders-on-a-white-background--2D4tjno5fY)](https://images.unsplash.com/photo-1733878860275-d1692966ccf4?q=80&w=1200&auto=format&fit=crop)
+
 ## What is it?
 
 Portfolio Sync is an automation tool and repository framework designed to streamline how portfolio content, projects, and career milestones are managed and published. Instead of manually editing pages in Notion or maintaining duplicate site files, this project uses a GitOps-inspired workflow where Markdown files and structured configs act as the single source of truth.
@@ -23,6 +25,14 @@ The repository automates synchronization between version-controlled content and 
 - **Content-as-Code Sync.** Automatically validates and syncs local Markdown write-ups, project metadata, and career history directly to Notion pages and databases.
 - **Automated CI/CD Workflows.** Leverages GitHub Actions to trigger dry-runs, validations, and production syncs whenever updates are pushed to the main branch.
 - **Schema Validation & Staging.** Enforces strict schema validation against allowed topics, languages, and statuses to prevent sync errors and maintain data integrity.
+
+## How it works
+
+![How portfolio changes sync from GitHub to Notion](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/portfolio-diagram.png)
+
+1. **Validate on every PR.** Unit tests and `portfolio-sync validate` check frontmatter, dates, URLs, and allowed Notion select options before anything can merge.
+2. **Stage automatically on merge.** Merging to `main` diffs changes since the `notion/staging` tag and updates a private staging copy in Notion.
+3. **Promote to production on approval.** Publishing to the live page requires manually running the workflow with `publish` ticked and approving the production deployment.
 
 ## Tech stack
 
