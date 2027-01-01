@@ -110,6 +110,8 @@ class Syncer:
         self._gallery: RowIndex | None = None
         self._career: RowIndex | None = None
         self._project_links: dict[str, str] | None = None
+        self._projects_parent: str | None = None
+        self._projects_parent_loaded: bool = False
         self._research_page: str | None = None
         self._research_pages_cache: dict[str, str] | None = None
         self._custom_emojis: dict[str, str] | None = None
@@ -168,7 +170,7 @@ class Syncer:
                 career |= career_keys - set(self.content.career)
             career &= career_keys
         if research:
-            research_page_id, _ = self._resolve_research_page(create=False)
+            research_page_id, _, _ = self._resolve_research_page(create=False)
             if research_page_id:
                 research_titles = set(self._research_pages(research_page_id))
             research &= research_titles
@@ -254,46 +256,70 @@ class Syncer:
                     return block["id"], raw
         return None
 
-    def _resolve_research_page(self, *, create: bool) -> tuple[str | None, bool]:
-        """Find or create the 'Paper Reviews' page, placing it alongside Projects."""
+    def _projects_parent_id(self) -> str | None:
+        """Current parent page ID of the Projects page, if it is a page_id."""
+        if not self._projects_parent_loaded:
+            proj = self.notion.retrieve_page(self.target.projects_page)
+            parent = proj.get("parent") or {}
+            self._projects_parent = parent.get("page_id") if parent.get("type") == "page_id" else None
+            self._projects_parent_loaded = True
+        return self._projects_parent
+
+    def _ensure_projects_under_home(self) -> bool:
+        """Move Projects directly under the home page if it sits in another page (e.g. a blank row)."""
+        parent_id = self._projects_parent_id()
+        if not parent_id or _norm(parent_id) == _norm(self.target.home_page):
+            return False
+        if not self.dry_run:
+            self.notion.move_page(self.target.projects_page, self.target.home_page)
+        return True
+
+    def _resolve_research_page(self, *, create: bool) -> tuple[str | None, bool, bool]:
+        """Find or create 'Paper Reviews' directly under the home page.
+
+        Returns (page_id, created, moved). If an existing page is still nested under
+        Projects's legacy container (such as a blank gallery row), moves it to home_page.
+        """
         if self._research_page is not None:
-            return self._research_page, False
+            return self._research_page, False, False
         if self.target.research_page:
             self._research_page = self.target.research_page
-            return self._research_page, False
+            return self._research_page, False, False
 
-        container_id = self.target.home_page
-        proj = self.notion.retrieve_page(self.target.projects_page)
-        parent = proj.get("parent") or {}
-        if parent.get("type") == "page_id" and parent.get("page_id"):
-            container_id = parent["page_id"]
-
+        home_id = self.target.home_page
         titles = (RESEARCH_PAGE_TITLE, *RESEARCH_PAGE_LEGACY_TITLES)
-        found = self._find_child_page(container_id, *titles)
-        if found is None and _norm(container_id) != _norm(self.target.home_page):
-            found = self._find_child_page(self.target.home_page, *titles)
+        found = self._find_child_page(home_id, *titles)
+        moved = False
+        if found is None:
+            legacy_parent = self._projects_parent_id()
+            if legacy_parent and _norm(legacy_parent) != _norm(home_id):
+                found = self._find_child_page(legacy_parent, *titles)
+                if found is not None:
+                    moved = True
         if found is not None:
             page_id, current_title = found
+            if moved and not self.dry_run:
+                self.notion.move_page(page_id, home_id)
             if current_title != RESEARCH_PAGE_TITLE and not self.dry_run:
                 self.notion.update_page(
                     page_id, properties={"title": {"title": plain_rich_text(RESEARCH_PAGE_TITLE)}}
                 )
             self._research_page = page_id
-            return page_id, False
+            return page_id, False, moved
 
         if not create:
-            return None, False
+            return None, False, False
         if self.dry_run:
-            return None, True
+            return None, True, False
         created = self.notion.create_child_page(
-            container_id,
+            home_id,
             plain_rich_text(RESEARCH_PAGE_TITLE),
             icon=emoji_icon(RESEARCH_PAGE_ICON),
             children=[block_payload("paragraph", plain_rich_text(RESEARCH_PAGE_INTRO))],
         )
         self._research_page = created["id"]
         self._research_pages_cache = {}
-        return self._research_page, True
+        return self._research_page, True, False
 
     def _research_pages(self, research_page_id: str) -> dict[str, str]:
         """Child pages under 'Research Papers', as {title: page id}."""
@@ -340,10 +366,14 @@ class Syncer:
     def _sync_about(self) -> None:
         about = self.content.about
         home = self.target.home_page
+        projects_moved = False
+        if any(link.notion_page == "projects" for link in about.links):
+            projects_moved = self._ensure_projects_under_home()
         research_page_id: str | None = None
         research_created = False
+        research_moved = False
         if any(link.notion_page == "research" for link in about.links):
-            research_page_id, research_created = self._resolve_research_page(create=True)
+            research_page_id, research_created, research_moved = self._resolve_research_page(create=True)
             if research_page_id is None:
                 research_page_id = _PENDING_RESEARCH_PAGE
         custom_names = [n for link in about.links if (n := custom_emoji_name(link.icon))]
@@ -374,8 +404,12 @@ class Syncer:
             f"{btype} {pre.index(block) + 1}: '{_short(to_plain(rich_of(block)))}' → '{_short(to_plain(rich))}'"
             for block, (btype, rich) in updates
         ]
+        if research_moved:
+            details.insert(0, f"move '{RESEARCH_PAGE_TITLE}' page under home page")
         if research_created:
             details.insert(0, f"create '{RESEARCH_PAGE_TITLE}' page")
+        if projects_moved:
+            details.insert(0, "move 'Projects' page under home page")
         if deletes:
             details.append(f"remove {len(deletes)} block(s)")
         if creates:
@@ -552,7 +586,7 @@ class Syncer:
 
     def _upsert_research(self, r: ResearchPaper) -> None:
         entity = f"research:{r.key}"
-        research_page_id, created_parent = self._resolve_research_page(create=True)
+        research_page_id, created_parent, _ = self._resolve_research_page(create=True)
         if research_page_id is None:
             details = [f"create '{RESEARCH_PAGE_TITLE}' page", f"new paper '{r.title}'"]
             self.report.add(entity, "create", details)
@@ -586,7 +620,7 @@ class Syncer:
 
     def _archive_research(self, r: ResearchPaper) -> None:
         entity = f"research:{r.key}"
-        research_page_id, _ = self._resolve_research_page(create=False)
+        research_page_id, _, _ = self._resolve_research_page(create=False)
         if research_page_id is None:
             self.report.warnings.append(
                 f"{entity}: removed from the repo but no '{RESEARCH_PAGE_TITLE}' page exists; nothing to archive."
@@ -605,7 +639,7 @@ class Syncer:
         self.report.add(entity, "archive", [f"archive paper '{r.title}'"])
 
     def _warn_unmanaged_research(self) -> None:
-        research_page_id, _ = self._resolve_research_page(create=False)
+        research_page_id, _, _ = self._resolve_research_page(create=False)
         if research_page_id is None:
             return
         known = {r.title for r in self.content.research.values()}

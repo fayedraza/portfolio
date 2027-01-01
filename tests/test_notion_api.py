@@ -104,6 +104,13 @@ def test_archive_page_only_sets_archived(fake_notion):
     assert req.body == {"archived": True}
 
 
+def test_move_page_posts_page_parent(fake_notion):
+    fake_notion.add("POST", "pages/p9/move", (200, {"object": "page", "id": "p9"}))
+    Notion(TOKEN, VERSION).move_page("p9", "home1")
+    (req,) = fake_notion.requests
+    assert req.body == {"parent": {"type": "page_id", "page_id": "home1"}}
+
+
 def test_unknown_route_is_an_error_not_a_network_call(fake_notion):
     with pytest.raises(APIResponseError):
         Notion(TOKEN, VERSION).retrieve_page("missing")
