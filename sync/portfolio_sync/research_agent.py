@@ -28,9 +28,12 @@ INGESTED_LEDGER = f"{RESEARCH_DIR}/.ingested.json"
 DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly"
 DRIVE_API_BASE = "https://www.googleapis.com/drive/v3"
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.6-flash")
 GOOGLE_DOC_MIME = "application/vnd.google-apps.document"
 GEMINI_RETRY_STATUSES = {429, 500, 502, 503, 504}
+GEMINI_FALLBACK_STATUSES = GEMINI_RETRY_STATUSES | {404}
+GEMINI_RETRY_DELAYS = (5, 15, 30)
 MAX_DOC_CHARS = 60_000
 
 _ARXIV_ID_RE = re.compile(
@@ -317,11 +320,13 @@ class GeminiResearchAgent:
         model: str = DEFAULT_GEMINI_MODEL,
         *,
         client: httpx.Client | None = None,
-        max_retries: int = 3,
+        max_retries: int = 2,
+        fallback_models: tuple[str, ...] = FALLBACK_GEMINI_MODELS,
     ):
         self._api_key = api_key
         self.model = model
         self._max_retries = max_retries
+        self._fallback_models = tuple(fallback_models)
         timeout = httpx.Timeout(connect=15.0, read=180.0, write=30.0, pool=15.0)
         self._client = client or httpx.Client(timeout=timeout)
         self._owns_client = client is None
@@ -330,7 +335,15 @@ class GeminiResearchAgent:
         if self._owns_client:
             self._client.close()
 
-    def _post_with_retry(self, url: str, payload: dict[str, Any]) -> httpx.Response:
+    def _candidate_models(self) -> list[str]:
+        models = [self.model]
+        for fallback in self._fallback_models:
+            if fallback not in models:
+                models.append(fallback)
+        return models
+
+    def _post_for_model(self, model: str, payload: dict[str, Any]) -> tuple[httpx.Response | None, str | None]:
+        url = f"{GEMINI_API_BASE}/models/{model}:generateContent"
         headers = {"x-goog-api-key": self._api_key, "Content-Type": "application/json"}
         attempt = 0
         while True:
@@ -338,19 +351,36 @@ class GeminiResearchAgent:
                 resp = self._client.post(url, headers=headers, json=payload)
             except httpx.HTTPError as exc:
                 if attempt >= self._max_retries:
-                    raise ResearchAgentError(
-                        f"Gemini request failed ({type(exc).__name__}): {exc}"
-                    ) from exc
-                time.sleep(min(2 ** attempt, 30))
+                    return None, f"Gemini request failed for '{model}' ({type(exc).__name__}): {exc}"
+                delay = GEMINI_RETRY_DELAYS[min(attempt, len(GEMINI_RETRY_DELAYS) - 1)]
+                time.sleep(delay)
                 attempt += 1
                 continue
             if resp.status_code in GEMINI_RETRY_STATUSES and attempt < self._max_retries:
-                time.sleep(min(2 ** attempt, 30))
+                delay = GEMINI_RETRY_DELAYS[min(attempt, len(GEMINI_RETRY_DELAYS) - 1)]
+                time.sleep(delay)
                 attempt += 1
                 continue
+            if resp.status_code in GEMINI_FALLBACK_STATUSES:
+                return None, f"Gemini API error {resp.status_code} for '{model}': {resp.text[:300]}"
             if resp.status_code >= 400:
                 raise ResearchAgentError(f"Gemini API error {resp.status_code}: {resp.text[:300]}")
-            return resp
+            return resp, None
+
+    def _post_with_fallback(self, payload: dict[str, Any]) -> httpx.Response:
+        candidates = self._candidate_models()
+        last_error = "Gemini request failed"
+        for i, model in enumerate(candidates):
+            resp, err = self._post_for_model(model, payload)
+            if resp is not None:
+                return resp
+            last_error = err or last_error
+            if i + 1 < len(candidates):
+                print(
+                    f"Gemini model '{model}' unavailable ({last_error}); falling back to '{candidates[i + 1]}'",
+                    file=sys.stderr,
+                )
+        raise ResearchAgentError(last_error)
 
     def draft_paper(
         self,
@@ -379,8 +409,7 @@ class GeminiResearchAgent:
                 "responseSchema": _RESPONSE_SCHEMA,
             },
         }
-        url = f"{GEMINI_API_BASE}/models/{self.model}:generateContent"
-        resp = self._post_with_retry(url, payload)
+        resp = self._post_with_fallback(payload)
         data = resp.json()
         try:
             text = data["candidates"][0]["content"]["parts"][0]["text"]

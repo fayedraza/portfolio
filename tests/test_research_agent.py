@@ -177,13 +177,54 @@ def test_gemini_agent_retries_on_timeout_and_503(monkeypatch):
             "candidates": [{"content": {"parts": [{"text": json.dumps(reply)}]}}]
         })
 
-    agent = GeminiResearchAgent("k", client=_mock_client(handler), max_retries=3)
+    agent = GeminiResearchAgent("k", client=_mock_client(handler), max_retries=2, fallback_models=())
     out = agent.draft_paper(
         doc=DriveDoc("d1", "Doc"), doc_markdown="Notes", existing_keys=set(), existing_titles=set()
     )
     assert out["key"] == "p"
     assert attempts["n"] == 3
-    assert sleeps == [1, 2]
+    assert sleeps == [5, 15]
+
+
+def test_gemini_agent_falls_back_to_next_model_on_503_and_404(monkeypatch):
+    from portfolio_sync import research_agent
+
+    sleeps: list[float] = []
+    monkeypatch.setattr(research_agent.time, "sleep", sleeps.append)
+
+    seen_models: list[str] = []
+    reply = {"key": "p", "title": "Paper", "summary": "Short.", "body": "## Notes\n\nHi."}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        model = req.url.path.split("/models/", 1)[1].split(":", 1)[0]
+        seen_models.append(model)
+        if model == "gemini-flash-latest":
+            return httpx.Response(503, text="high demand")
+        if model == "gemini-3.5-flash-lite":
+            return httpx.Response(404, text="not found")
+        return httpx.Response(200, json={
+            "candidates": [{"content": {"parts": [{"text": json.dumps(reply)}]}}]
+        })
+
+    agent = GeminiResearchAgent(
+        "k",
+        model="gemini-flash-latest",
+        client=_mock_client(handler),
+        max_retries=1,
+        fallback_models=("gemini-3.5-flash-lite", "gemini-3.5-flash"),
+    )
+    out = agent.draft_paper(
+        doc=DriveDoc("d1", "Doc"), doc_markdown="Notes", existing_keys=set(), existing_titles=set()
+    )
+    assert out["key"] == "p"
+    # Retried primary once (503), skipped retries on 404, succeeded on 3rd model
+    assert seen_models == [
+        "gemini-flash-latest",
+        "gemini-flash-latest",
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+    ]
+    assert sleeps == [5]
 
 
 def test_normalize_draft_handles_collisions_and_fallbacks():

@@ -33,7 +33,7 @@ In this repository's **Settings → Secrets and variables → Actions**:
 | Secret | `GOOGLE_SERVICE_ACCOUNT_JSON` | Full contents of the downloaded service account JSON file |
 | Secret | `GEMINI_API_KEY` | Your Gemini API key |
 | Variable | `GOOGLE_DRIVE_FOLDER_ID` | The Google Drive folder ID from step 1 |
-| Variable *(optional)* | `GEMINI_MODEL` | Defaults to `gemini-2.5-flash` |
+| Variable *(optional)* | `GEMINI_MODEL` | Defaults to `gemini-3.5-flash-lite` (auto-falls back to `gemini-3.5-flash` and `gemini-3.6-flash` on 503/429 spikes) |
 | Variable *(optional)* | `RESEARCH_REVIEWER` | GitHub username to assign & request review from (defaults to repo owner) |
 
 ## ☐ 4. Allow GitHub Actions to open PRs and check email notifications
