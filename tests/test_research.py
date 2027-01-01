@@ -165,6 +165,8 @@ def test_about_accepts_research_notion_page():
 
 def test_research_markdown_renders_metadata_and_body():
     md = research_markdown(make_paper())
+    assert "**Paper Review**" in md
+    assert "Not Authored by Me" not in md
     assert "**Authors:** Ashish Vaswani, Noam Shazeer" in md
     assert "**Venue:** NeurIPS 2017 · **Date:** 2017-06-12" in md
     assert "**Topics:** Transformers, NLP" in md
@@ -253,6 +255,8 @@ def test_about_sync_auto_creates_research_page_next_to_projects(notion_stub, tmp
     assert create.body["parent"] == {"type": "page_id", "page_id": BLANK_ROW}
     assert create.body["properties"]["title"]["title"][0]["text"]["content"] == RESEARCH_PAGE_TITLE
     assert create.body["icon"] == {"type": "emoji", "emoji": RESEARCH_PAGE_ICON}
+    intro = create.body["children"][0]["paragraph"]["rich_text"][0]["text"]["content"]
+    assert "papers by other authors" in intro
 
     (patch,) = notion_stub.find("PATCH", r"blocks/p2")
     mentions = [
@@ -303,6 +307,34 @@ def test_about_sync_reuses_existing_research_page_without_writes(notion_stub, tm
     assert report.errors == []
     assert report.changes[0].action == "unchanged"
     assert notion_stub.writes() == []
+
+
+def test_about_sync_renames_legacy_research_papers_page_to_paper_reviews(notion_stub, tmp_path):
+    target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS)
+    proj_page = {**page(PROJECTS), "parent": {"type": "page_id", "page_id": BLANK_ROW}}
+    home_blocks = _home_with_old_links()
+    home_blocks[2] = block("p2", "paragraph", [
+        rich("GitHub", link="https://github.com/u"),
+        rich(" · "),
+        mention(PROJECTS, "Projects"),
+        rich(" · "),
+        mention(RESEARCH_PAGE, "Research Papers"),
+        rich(" · "),
+        rich("Resume", link="https://github.com/u/r.pdf"),
+    ])
+    notion_stub.on("GET", rf"pages/{PROJECTS}", proj_page)
+    notion_stub.on(
+        "GET", rf"blocks/{BLANK_ROW}/children",
+        list_response([block(RESEARCH_PAGE, "child_page", title="Research Papers")]),
+    )
+    notion_stub.on("GET", rf"blocks/{HOME}/children", list_response(home_blocks))
+    notion_stub.on("PATCH", rf"pages/{RESEARCH_PAGE}", page(RESEARCH_PAGE))
+
+    report = _run_sync(tmp_path, target, Content(about=_about_with_research()), ChangeSet(about=True))
+
+    assert report.errors == []
+    (rename,) = notion_stub.find("PATCH", rf"pages/{RESEARCH_PAGE}")
+    assert rename.body["properties"]["title"]["title"][0]["text"]["content"] == RESEARCH_PAGE_TITLE
 
 
 def test_sync_creates_updates_and_archives_research_paper(notion_stub, tmp_path):

@@ -177,9 +177,14 @@ def about_blocks(
     return blocks
 
 
+RESEARCH_REVIEW_NOTE = (
+    "**Paper Review** — my personal notes and summary of a research paper by the authors below."
+)
+
+
 def research_markdown(paper: ResearchPaper) -> str:
     """Render a research paper's frontmatter metadata and body into deterministic Markdown."""
-    header: list[str] = []
+    header: list[str] = [RESEARCH_REVIEW_NOTE]
     if paper.authors:
         header.append(f"**Authors:** {', '.join(paper.authors)}")
     meta_parts: list[str] = []
