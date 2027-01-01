@@ -75,3 +75,5 @@ The first version used CrewAI to run the agents, and the recommendation agent ca
 - **The catalog is only a sample.** It needs many more titles to be useful.
 
 **Code:** [github.com/fayedraza/Movie-Idea-Generator-Agent](https://github.com/fayedraza/Movie-Idea-Generator-Agent)
+
+**Last updated:** April 2025
