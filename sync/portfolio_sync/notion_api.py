@@ -118,6 +118,9 @@ class Notion:
     def archive_page(self, page_id: str) -> dict:
         return self._call("PATCH", f"pages/{page_id}", body={"archived": True})
 
+    def restore_page(self, page_id: str) -> dict:
+        return self._call("PATCH", f"pages/{page_id}", body={"in_trash": False})
+
     def move_page(self, page_id: str, parent_page_id: str) -> dict:
         return self._call(
             "POST",

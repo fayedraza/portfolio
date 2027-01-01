@@ -104,6 +104,13 @@ def test_archive_page_only_sets_archived(fake_notion):
     assert req.body == {"archived": True}
 
 
+def test_restore_page_sets_in_trash_false(fake_notion):
+    fake_notion.add("PATCH", "pages/p9", (200, {"object": "page", "id": "p9", "in_trash": False}))
+    Notion(TOKEN, VERSION).restore_page("p9")
+    (req,) = fake_notion.requests
+    assert req.body == {"in_trash": False}
+
+
 def test_move_page_posts_page_parent(fake_notion):
     fake_notion.add("POST", "pages/p9/move", (200, {"object": "page", "id": "p9"}))
     Notion(TOKEN, VERSION).move_page("p9", "home1")
