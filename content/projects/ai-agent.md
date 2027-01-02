@@ -17,7 +17,7 @@ manage_subpages: true
 
 ## What Is It?
 
-AI Agent Wrapper (formerly Claude Wrapper) is a web app that runs on your own computer and gives you one place to direct a team of AI agents across any model. You describe a task, the agents plan it and work on it, and you approve what they do along the way.
+AI Agent Wrapper is a web app that runs on your own computer and gives you one place to direct a team of AI agents across any model. You describe a task, the agents plan it and work on it, and you approve what they do along the way.
 
 It replaces tedious command-line workflows with a single visual interface featuring side-by-side diff previews and one-click actions. A toggle in the workspace lets you switch anytime between **agentic workflow** (for new projects and multi-step features) and **regular chat** (for quick questions and smaller, targeted updates without full planning overhead), making it practical for any task size.
 
@@ -25,7 +25,7 @@ It replaces tedious command-line workflows with a single visual interface featur
 
 ## What Does It Do?
 
-- **Toggles between agentic workflow and regular chat.** Switch right from the workspace between full multi-agent runs for larger features and **Regular chat** for smaller updates and quick questions — with optional repo and custom-file context, streaming replies, side-by-side proposed diffs, safe file writes, and direct GitHub push/PR without spinning up a full plan.
+- **Toggles between agentic workflow and regular chat.** Switch right from the workspace between full multi-agent runs for larger features and **regular chat** for smaller updates and quick questions — with optional repo and custom-file context, streaming replies, side-by-side proposed diffs, safe file writes, and direct GitHub push/PR without spinning up a full plan.
 - **Supports all models.** Runs can use models across providers, letting you pick the model that fits the task and budget.
 - **Plans the work with structured methods.** It breaks a feature into agents and shows which ones depend on each other before any of them start. You can also turn on **BMad**-style planning to draft and approve a structured spec (stories, acceptance criteria, and capabilities) first — bringing a familiar planning pattern and team-of-agents pattern into the app so it works like **BMad as an interface**.
 - **Shows every agent on one screen.** The **canvas** shows all the agents running at once and how they connect. The **list** shows one row per agent, with its status, tokens, and time.
@@ -64,7 +64,7 @@ After choosing a project and model, toggle between **Regular chat** and **Agenti
 
 ### For Quick Updates: Regular Chat
 
-For smaller updates or quick questions, switch the toggle to **Regular chat**. You get a direct multi-turn conversation with optional repo and custom-file context, streaming replies, and proposed file diffs side by side — so you can review, write, and push to GitHub without spinning up a full multi-agent plan.
+For smaller updates or quick questions, switch the toggle to **regular chat**. You get a direct multi-turn conversation with optional repo and custom-file context, streaming replies, and proposed file diffs side by side — so you can review, write, and push to GitHub without spinning up a full multi-agent plan.
 
 ![Multi-turn Regular chat showing the workspace mode toggle, custom file context, and side-by-side proposed file diffs](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-chat.png)
 
