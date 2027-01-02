@@ -24,12 +24,8 @@ authors:
 - Pieter Senster
 - Reynold Xin
 - Matei Zaharia
-venue: PVLDB 2020
 date: 2020-08
-summary: Delta Lake brings ACID transactions, time travel, and layout optimizations
-  to cloud object stores via an immutable Parquet data layer and an atomic transaction
-  log.
-url: https://doi.org/10.14778/3415478.3415560
+url: https://people.eecs.berkeley.edu/~matei/papers/2020/vldb_delta_lake.pdf
 code: https://github.com/delta-io/delta
 topics:
 - Data Lakes

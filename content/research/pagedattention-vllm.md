@@ -12,10 +12,7 @@ authors:
 - Joseph E. Gonzalez
 - Hao Zhang
 - Ion Stoica
-venue: SOSP '23
 date: '2023'
-summary: PagedAttention adapts virtual memory paging to KV caching in LLM serving,
-  eliminating memory fragmentation and enabling efficient prefix sharing via copy-on-write.
 url: https://arxiv.org/abs/2309.06180
 code: https://github.com/vllm-project/vllm
 topics:
@@ -24,10 +21,6 @@ topics:
 - Memory Management
 - Transformers
 ---
-## Citation
-
-> Kwon, W., Li, Z., Zhuang, S., Sheng, Y., Zheng, L., Yu, C. H., Gonzalez, J. E., Zhang, H., & Stoica, I. (2023). *Efficient Memory Management for Large Language Model Serving with PagedAttention*. Proceedings of the ACM SIGOPS 29th Symposium on Operating Systems Principles (SOSP '23), 611–626. arXiv:2309.06180.
-
 ## KV Cache Fundamentals & Attention Math
 
 - **Role of Q, K, and V:** During autoregressive decoding, each token produces a query vector ($q$), key vector ($k$), and value vector ($v$). Caching prior $K$ and $V$ tensors avoids recomputing projections for earlier positions at every decode step.

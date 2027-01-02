@@ -31,11 +31,12 @@ Every agent creating or editing portfolio pages under `content/` (`about.md`, `p
 - **No spaces inside bold markers:** write `**text**`, never `** text**` or `**text **`.
 - **Clean spacing:** no double spaces in prose, no space before `,`, `.`, `;`, `?`, `!`, and no trailing whitespace.
 
-## 4. Project Page Structure
+## 4. Project & Research Page Structure
 
 - **Unsplash photo attribution:** any Unsplash image on a project page must use the standard caption format:
   `![Photo by [Author Name](https://unsplash.com/@handle) on [Unsplash](https://unsplash.com/photos/...)](https://...)`
 - **Footer order:** on `content/projects/<key>.md`, always place `## Read More` (when present) **before** `**Code:**`, and `**Code:**` **before** `**Last updated:**`.
+- **Research paper layout:** on `content/research/<key>.md`, put full author names in frontmatter `authors:` and keep `date:` (omit `venue:` and `summary:`). Start the body directly with `## Overview` (no pre-overview summary quote or duplicate `## Citation` block).
 
 ## 5. Verification
 
