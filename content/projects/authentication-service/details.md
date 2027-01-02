@@ -1,5 +1,5 @@
 ---
-title: "Authentication Service in Detail: Fraud Logic, BAML and Dagger"
+title: "Authentication Service in Detail: Fraud Logic, BAML, and Dagger"
 ---
 **One login, one score, and a reason for it.**
 
@@ -42,7 +42,7 @@ The pipeline creates test logins, scores them, and reports on what looks suspici
 |---|---|
 | **1. Create accounts** | Makes 20 made-up users: 10 on the developer plan and 10 on the pro plan |
 | **2. Create logins** | Makes 20 logins and gives about a third of them a suspicious time, between midnight and 5 a.m. |
-| **3. Score each login** | Adds points for a suspicious time, then works out an average score and the number of alerts for each account |
+| **3. Score each login** | Adds points for a suspicious time, then works out an average score, and the number of alerts for each account |
 | **4. Write a report** | Dagger's built-in AI agent, running on Gemini, reads the results, points out the accounts and patterns that stand out, and suggests what to do |
 
 GitHub Actions then opens a pull request with two files, the scores and the written report, so I can review them before they're saved. The API keys are passed in as secrets, so they don't appear in the code or the logs.

@@ -432,6 +432,7 @@ def check_markdown_body(body: str, source: str, *, is_project: bool = False) -> 
         if hm:
             heading_text = hm.group(2).strip()
             issues.extend(check_heading(heading_text, source, lineno))
+            issues.extend(check_oxford_comma_text(heading_text, source, lineno))
             if heading_text.casefold() == "read more":
                 read_more_line = lineno
             continue
@@ -502,20 +503,24 @@ def validate_style(content: Content) -> list[str]:
 
     if content.about:
         issues.extend(check_heading(content.about.heading, ABOUT_PATH))
+        issues.extend(check_oxford_comma_text(content.about.heading, ABOUT_PATH))
         for para in content.about.paragraphs:
             issues.extend(check_bold_formatting(para, ABOUT_PATH))
             issues.extend(check_whitespace_and_punctuation(para, ABOUT_PATH))
             issues.extend(check_oxford_comma_text(para, ABOUT_PATH))
 
     for p in content.projects.values():
+        issues.extend(check_oxford_comma_text(p.name, p.source))
         issues.extend(check_bold_formatting(p.summary, p.source))
         issues.extend(check_whitespace_and_punctuation(p.summary, p.source))
         issues.extend(check_oxford_comma_text(p.summary, p.source))
         issues.extend(check_markdown_body(p.body, p.source, is_project=True))
         for sub in p.subpages:
+            issues.extend(check_oxford_comma_text(sub.title, sub.source))
             issues.extend(check_markdown_body(sub.body, sub.source, is_project=False))
 
     for r in content.research.values():
+        issues.extend(check_oxford_comma_text(r.title, r.source))
         if r.summary:
             issues.extend(check_bold_formatting(r.summary, r.source))
             issues.extend(check_whitespace_and_punctuation(r.summary, r.source))
@@ -523,8 +528,9 @@ def validate_style(content: Content) -> list[str]:
         issues.extend(check_markdown_body(r.body, r.source, is_project=False))
 
     for c in content.career.values():
+        where = f"{CAREER_PATH} '{c.key}'"
+        issues.extend(check_oxford_comma_text(c.name, where))
         if c.highlights:
-            where = f"{CAREER_PATH} '{c.key}'"
             issues.extend(check_bold_formatting(c.highlights, where))
             issues.extend(check_whitespace_and_punctuation(c.highlights, where))
             issues.extend(check_oxford_comma_text(c.highlights, where))

@@ -18,7 +18,7 @@ Every agent creating or editing portfolio pages under `content/` (`about.md`, `p
 
 ## 2. Grammar & Punctuation
 
-- **Always use the Oxford (serial) comma** in lists of three or more items (e.g., `tokens, cost, and time`; `register, log in, and reset`; `Java, Python, Go, Apache Flink, Kafka, and AWS`).
+- **Always use the Oxford (serial) comma** in lists of three or more items across prose, tables, captions, headings, and titles — place a comma between each item and before `and` / `or` (`a, b, and c`; e.g., `tokens, cost, and time`; `register, log in, and reset`; `Fraud Logic, BAML, and Dagger`; `Java, Python, Go, Apache Flink, Kafka, and AWS`).
 - **Use standard American English grammar and clean sentence structure:**
   - Ensure subject-verb agreement, complete verb phrases (`is to continue making`, not `is continue to make`), and clear phrasing without run-on clauses.
   - Use a comma before non-restrictive `which` clauses (`such as Gemini, which leads to...`).

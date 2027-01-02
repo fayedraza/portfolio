@@ -28,7 +28,7 @@ The repository automates synchronization between version-controlled content and 
 
 ## How It Works?
 
-![How portfolio changes sync from GitHub to Notion](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/portfolio-diagram.png)
+![How portfolio syncs from GitHub to Notion](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/portfolio-diagram.png)
 
 1. **Validate on every PR.** Unit tests and `portfolio-sync validate` check front matter, dates, URLs, and allowed Notion select options before anything can merge.
 2. **Stage automatically on merge.** Merging to `main` diffs changes since the `notion/staging` tag and updates a private staging copy in Notion.
@@ -36,7 +36,7 @@ The repository automates synchronization between version-controlled content and 
 
 ## Tech Stack
 
-| Part | Built with |
+| Part | Built With |
 |---|---|
 | Core Engine | Python |
 | CI/CD | GitHub Actions |
