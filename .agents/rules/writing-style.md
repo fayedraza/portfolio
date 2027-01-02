@@ -13,7 +13,7 @@ Every agent creating or editing portfolio pages under `content/` (`about.md`, `p
   - Keep minor words lowercase unless they are in a boundary position: `a, an, and, as, at, but, by, for, from, in, into, nor, of, on, onto, or, over, per, the, to, up, via, vs., with`.
   - Preserve acronyms and mixed-case technical terms as written (`AI`, `API`, `BAML`, `MCP`, `ACID`, `KV`, `GPU`, `LLMs`, `CI/CD`, `I/O`, `vLLM`, `FastAPI`, `FastMCP`, `PySpark`, `BMad`, `GitHub`, `PagedAttention`, `iOS`, `macOS`, backticked identifiers).
   - Examples: `## What Is It?`, `## What Does It Do?`, `## How It Works?`, `## Tech Stack`, `### 3. Watch and Steer`, `### What Surprised Me the Most?`; table headers like `| Part | Built With |`, `| At an Airport | In AI Agent Wrapper |`, `| Formula at the Time | Today's Formula |`.
-- **End question-word headings with `?`.** Any heading starting with `What`, `What's`, `Why`, `How`, `Where`, `When`, `Who`, or `Which` must end with `?` (e.g., `## Why I Built It?`, `## How It's Built?`, `## What's Next?`, `## Where It Stands?`).
+- **End question-word headings and table column headers with `?`.** Any heading or table column header starting with `What`, `What's`, `Why`, `How`, `Where`, `When`, `Who`, or `Which` must end with `?` (e.g., `## Why I Built It?`, `## How It's Built?`, `## What's Next?`, `## Where It Stands?`, `| Agent | What It Does? |`).
 - **Do not rename existing sub-page frontmatter `title` values** unless explicitly asked: `syncer.py` matches Notion child pages by exact `title`, so renaming creates a duplicate child page.
 
 ## 2. Grammar & Punctuation

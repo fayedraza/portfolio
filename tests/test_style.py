@@ -75,21 +75,22 @@ def test_sentence_case_heading_is_rejected():
 def test_table_header_title_case_enforced():
     bad_body = (
         "## Tech Stack\n\n"
-        "| Part of system | Built with |\n"
-        "|---|---|\n"
-        "| Backend | Python |\n"
+        "| Part of system | Built with | What It Does |\n"
+        "|---|---|---|\n"
+        "| Backend | Python | Serves API |\n"
     )
     issues = check_markdown_body(bad_body, "content/projects/demo.md", is_project=False)
     header_issues = [i for i in issues if i.rule == "title-case-table-header"]
     assert len(header_issues) == 2
     assert "'Part of System'" in header_issues[0].message
     assert "'Built With'" in header_issues[1].message
+    assert [i.rule for i in issues if i.rule == "question-table-header-mark"] == ["question-table-header-mark"]
 
     good_body = (
         "## Tech Stack\n\n"
-        "|  | Part of System | Built With | Formula at the Time |\n"
-        "|---|---|---|---|\n"
-        "| 1 | Backend | Python | Earlier |\n"
+        "|  | Part of System | Built With | Formula at the Time | What It Does? |\n"
+        "|---|---|---|---|---|\n"
+        "| 1 | Backend | Python | Earlier | Serves API |\n"
     )
     assert check_markdown_body(good_body, "content/projects/demo.md", is_project=False) == []
 

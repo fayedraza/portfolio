@@ -11,7 +11,7 @@ Here's what I built with AI Agent Wrapper, what went wrong along the way, and wh
 
 Each project was planned, written, and pushed to GitHub with AI Agent Wrapper, in this order. The code is as the agents wrote it, problems included.
 
-| Order | Project | What I Asked For | What Went Wrong | How It Stands |
+| Order | Project | What I Asked For? | What Went Wrong? | How It Stands? |
 |---|---|---|---|---|
 | 1st | [teaching-assistant](https://github.com/fayedraza/teaching-assistant) | Grade student work, with a person approving each grade | The first run left no app behind. The next one passed its tests, but grading crashed | **Partly works.** 145 tests pass, but grading needs its AI model updated |
 | 2nd | [research-assistant](https://github.com/fayedraza/research-assistant) | Answer questions from a set of papers, with citations | A file it needs was held back from GitHub | **Doesn't start** |
