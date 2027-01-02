@@ -19,7 +19,7 @@ and unsupported blocks in both copies.
 Supported Markdown: # / ## / ### headings, paragraphs (wrapped lines are joined),
 - / * bullets and 1. numbered items (one nested level, indented), > quotes, --- dividers, fenced code,
 pipe tables (first row is the header), ![caption](https://...) images on their
-own line, **bold**, [label](https://...) links and [label](notion:<page-id>)
+own line, **bold**, $inline math$, [label](https://...) links and [label](notion:<page-id>)
 page mentions. Other HTML comments are ignored.
 """
 from __future__ import annotations

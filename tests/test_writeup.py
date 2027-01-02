@@ -123,3 +123,29 @@ def test_an_image_caption_can_contain_a_link():
     plain, link = image.payload["image"]["caption"]
     assert plain["text"]["content"] == "Photo from "
     assert (link["text"]["content"], link["text"]["link"]["url"]) == ("Unsplash", "https://unsplash.com/p")
+
+
+def test_inline_math_converts_to_notion_equations_without_breaking_currency():
+    from portfolio_sync.richtext import inline_rich_text, signature, to_plain
+
+    md = (
+        "**Dot-product attention:** scaled dot products "
+        r"($\text{softmax}({q}_{t}{K}^{\top }/\sqrt{{d}_{k}})V$) and $K$."
+    )
+    runs = inline_rich_text(md)
+    eqs = [r["equation"]["expression"] for r in runs if r.get("type") == "equation"]
+    assert eqs == [r"\text{softmax}({q}_{t}{K}^{\top }/\sqrt{{d}_{k}})V", "K"]
+    assert r"\text{softmax}" in to_plain(runs)
+
+    # Signature matches Notion's read-back shape for inline equations
+    readback = [
+        {**r, "annotations": {"bold": bool((r.get("annotations") or {}).get("bold"))}, "plain_text": to_plain([r])}
+        for r in runs
+    ]
+    assert signature(runs) == signature(readback)
+
+    # Currency ranges and prices stay literal text
+    for price_text in ("$4.96 → $3.85", "costs $5-$10", "between $5 and $10", "only $50"):
+        price_runs = inline_rich_text(price_text)
+        assert all(r["type"] == "text" for r in price_runs)
+        assert to_plain(price_runs) == price_text
