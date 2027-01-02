@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 import yaml
 
-from notion_stub import block, list_response, mention, page, rich
+from notion_stub import block, data_source, database, list_response, mention, page, rich
 from portfolio_sync.changes import ChangeSet, diff_changeset, full_changeset, offline_changes
 from portfolio_sync.config import ConfigError, Settings, Target, load_settings
 from portfolio_sync.content import (
@@ -21,7 +21,7 @@ from portfolio_sync.mapping import about_blocks, research_markdown
 from portfolio_sync.notion_api import Notion
 from portfolio_sync.report import Report
 from portfolio_sync.syncer import RESEARCH_PAGE_ICON, RESEARCH_PAGE_TITLE, Syncer
-from samples import ALLOWED, CAREER_DS, CONFIG_YAML, GALLERY_DS, HOME, PROJECTS
+from samples import ALLOWED, CAREER_DS, CONFIG_YAML, GALLERY_DB, GALLERY_DS, HOME, PROJECTS
 
 BLANK_ROW = "8" * 32
 RESEARCH_PAGE = "9" * 32
@@ -480,6 +480,8 @@ def test_sync_creates_updates_and_archives_research_paper(notion_stub, tmp_path)
 def test_full_reconcile_warns_about_unmanaged_research_child_pages(notion_stub, tmp_path):
     target = Target("staging", HOME, PROJECTS, GALLERY_DS, CAREER_DS, research_page=RESEARCH_PAGE)
     paper = make_paper()
+    notion_stub.on("GET", rf"data_sources/{GALLERY_DS}", data_source(GALLERY_DS, "My Projects", database_id=GALLERY_DB))
+    notion_stub.on("GET", rf"databases/{GALLERY_DB}", database(GALLERY_DB, "My Projects", icon="🗂️"))
     notion_stub.on("POST", rf"data_sources/{GALLERY_DS}/query", list_response([]))
     notion_stub.on("POST", rf"data_sources/{CAREER_DS}/query", list_response([]))
     notion_stub.on(

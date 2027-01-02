@@ -58,6 +58,12 @@ class Notion:
     def retrieve_page(self, page_id: str) -> dict:
         return self._call("GET", f"pages/{page_id}")
 
+    def retrieve_data_source(self, data_source_id: str) -> dict:
+        return self._call("GET", f"data_sources/{data_source_id}")
+
+    def retrieve_database(self, database_id: str) -> dict:
+        return self._call("GET", f"databases/{database_id}")
+
     def list_custom_emojis(self, name: str | None = None) -> list[dict]:
         extra = {"name": name} if name else None
         return list(self._paginate("GET", "custom_emojis", extra=extra))
@@ -114,6 +120,34 @@ class Notion:
         if icon:
             body["icon"] = icon
         return self._call("PATCH", f"pages/{page_id}", body=body)
+
+    def update_database(
+        self,
+        database_id: str,
+        *,
+        title_rich: list[dict] | None = None,
+        icon: dict | None = None,
+    ) -> dict:
+        body: dict[str, Any] = {}
+        if title_rich is not None:
+            body["title"] = title_rich
+        if icon is not None:
+            body["icon"] = icon
+        return self._call("PATCH", f"databases/{database_id}", body=body)
+
+    def update_data_source(
+        self,
+        data_source_id: str,
+        *,
+        title_rich: list[dict] | None = None,
+        icon: dict | None = None,
+    ) -> dict:
+        body: dict[str, Any] = {}
+        if title_rich is not None:
+            body["title"] = title_rich
+        if icon is not None:
+            body["icon"] = icon
+        return self._call("PATCH", f"data_sources/{data_source_id}", body=body)
 
     def archive_page(self, page_id: str) -> dict:
         return self._call("PATCH", f"pages/{page_id}", body={"archived": True})

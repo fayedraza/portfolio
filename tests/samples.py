@@ -8,6 +8,7 @@ from portfolio_sync.content import Content, Project, parse_about, parse_career, 
 HOME = "1" * 32
 PROJECTS = "2" * 32
 GALLERY_DS = "3" * 32
+GALLERY_DB = "8" * 32
 CAREER_DS = "4" * 32
 WRITEUP = "5" * 32
 ROW = "6" * 32
