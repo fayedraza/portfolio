@@ -12,10 +12,7 @@ authors:
 - Joseph E. Gonzalez
 - Hao Zhang
 - Ion Stoica
-venue: SOSP '23
 date: '2023'
-summary: PagedAttention adapts virtual memory paging to KV caching in LLM serving,
-  eliminating memory fragmentation and enabling efficient prefix sharing via copy-on-write.
 url: https://arxiv.org/abs/2309.06180
 code: https://github.com/vllm-project/vllm
 topics:
@@ -24,9 +21,9 @@ topics:
 - Memory Management
 - Transformers
 ---
-## Citation
+## Overview
 
-> Kwon, W., Li, Z., Zhuang, S., Sheng, Y., Zheng, L., Yu, C. H., Gonzalez, J. E., Zhang, H., & Stoica, I. (2023). *Efficient Memory Management for Large Language Model Serving with PagedAttention*. Proceedings of the ACM SIGOPS 29th Symposium on Operating Systems Principles (SOSP '23), 611–626. arXiv:2309.06180.
+PagedAttention is an attention algorithm implemented in vLLM that adapts operating-system virtual memory paging to KV caching in large language model (LLM) serving. By partitioning KV caches into fixed-size blocks stored in non-contiguous GPU memory, it reduces memory fragmentation, increases serving throughput, and enables efficient prefix sharing via copy-on-write.
 
 ## KV Cache Fundamentals & Attention Math
 
@@ -58,3 +55,7 @@ topics:
 
 - **Prefix reuse vs. invalidation:** Shared prefixes pay off most when KV blocks stay resident without churn; partial prompt edits near the front invalidate downstream prefix matches and force recomputation or re-allocation.
 - **Serving trade-offs:** Block size balances internal tail waste against page-table/kernel overhead, while eviction and routing policies directly shape tail latency and cache hit rates.
+
+## Citation
+
+> Woosuk Kwon, Zhuohan Li, Siyuan Zhuang, Ying Sheng, Lianmin Zheng, Cody Hao Yu, Joseph E. Gonzalez, Hao Zhang, and Ion Stoica (2023). *Efficient Memory Management for Large Language Model Serving with PagedAttention*. Proceedings of the ACM SIGOPS 29th Symposium on Operating Systems Principles (SOSP '23), 611–626. arXiv:2309.06180.

@@ -206,13 +206,8 @@ def research_markdown(paper: ResearchPaper) -> str:
     header: list[str] = [RESEARCH_REVIEW_NOTE]
     if paper.authors:
         header.append(f"**Authors:** {', '.join(paper.authors)}")
-    meta_parts: list[str] = []
-    if paper.venue:
-        meta_parts.append(f"**Venue:** {paper.venue}")
     if paper.date:
-        meta_parts.append(f"**Date:** {paper.date}")
-    if meta_parts:
-        header.append(" · ".join(meta_parts))
+        header.append(f"**Date:** {paper.date}")
     if paper.topics:
         header.append(f"**Topics:** {', '.join(paper.topics)}")
     links: list[str] = []
@@ -223,14 +218,8 @@ def research_markdown(paper: ResearchPaper) -> str:
     if links:
         header.append(f"**Links:** {' · '.join(links)}")
 
-    sections: list[str] = []
-    if header:
-        sections.append("\n\n".join(header))
-    if paper.summary:
-        sections.append(f"> {paper.summary}")
+    header_text = "\n\n".join(header)
     body = paper.body.strip()
-    if sections and body:
-        return "\n\n".join(sections) + "\n\n---\n\n" + body
-    if sections:
-        return "\n\n".join(sections)
-    return body
+    if header_text and body:
+        return header_text + "\n\n---\n\n" + body
+    return header_text or body

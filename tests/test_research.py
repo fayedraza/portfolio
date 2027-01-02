@@ -168,11 +168,12 @@ def test_research_markdown_renders_metadata_and_body():
     assert "**Paper Review**" in md
     assert "Not Authored by Me" not in md
     assert "**Authors:** Ashish Vaswani, Noam Shazeer" in md
-    assert "**Venue:** NeurIPS 2017 · **Date:** 2017-06-12" in md
+    assert "**Venue:**" not in md
+    assert "**Date:** 2017-06-12" in md
     assert "**Topics:** Transformers, NLP" in md
     assert "[Paper](https://arxiv.org/abs/1706.03762)" in md
     assert "[Code](https://github.com/tensorflow/tensor2tensor)" in md
-    assert "> Replaces recurrence with self-attention." in md
+    assert "> Replaces recurrence with self-attention." not in md
     assert "\n\n---\n\n## Overview" in md
 
 

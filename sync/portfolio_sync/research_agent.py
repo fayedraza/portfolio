@@ -243,7 +243,7 @@ def fetch_arxiv_metadata(text: str, *, client: httpx.Client | None = None) -> di
 # -------------------------------------------------------------- Gemini agent
 _RESPONSE_SCHEMA: dict[str, Any] = {
     "type": "OBJECT",
-    "required": ["key", "title", "summary", "body"],
+    "required": ["key", "title", "body"],
     "properties": {
         "key": {
             "type": "STRING",
@@ -262,17 +262,9 @@ _RESPONSE_SCHEMA: dict[str, Any] = {
             "items": {"type": "STRING"},
             "description": "List of paper author names, if known.",
         },
-        "venue": {
-            "type": "STRING",
-            "description": "Conference, journal, or preprint venue (e.g. NeurIPS 2024, arXiv), if known.",
-        },
         "date": {
             "type": "STRING",
             "description": "Publication date as YYYY, YYYY-MM, or YYYY-MM-DD, if known.",
-        },
-        "summary": {
-            "type": "STRING",
-            "description": "One concise sentence takeaway (under 240 characters).",
         },
         "url": {
             "type": "STRING",
@@ -290,7 +282,9 @@ _RESPONSE_SCHEMA: dict[str, Any] = {
         "body": {
             "type": "STRING",
             "description": (
-                "Clean Markdown notes organized with ## headings (e.g. ## Overview, ## Key Takeaways, ## Notes). "
+                "Clean Markdown notes starting directly with ## Overview followed by other ## headings "
+                "(e.g. ## Key Takeaways, ## Notes) and ending with ## Citation (using full First Last author names). "
+                "Do not put summary text or a citation before ## Overview. "
                 "Preserve all main points from the author's Google Doc accurately; do not invent claims."
             ),
         },
@@ -302,11 +296,11 @@ _SYSTEM_PROMPT = """You turn a software engineer's personal Google Doc review no
 Rules:
 - Preserve every main point, critique, and insight from the user's Google Doc notes faithfully in clear, natural Markdown (`##` / `###` headings, paragraphs, `-` bullets with **bold lead-ins**, tables, quotes, code fences).
 - Write from the perspective of a reviewer summarizing and describing the paper (e.g. "the authors introduce...", "the paper proposes..."), never as if the user authored the paper.
-- Do NOT include a top-level `# Title` or frontmatter in `body` (the renderer adds the title and metadata header automatically).
+- Start `body` directly with `## Overview` — do NOT include a top-level `# Title`, frontmatter, a pre-overview summary/blurb, or a citation before `## Overview` (the renderer adds the title, `**Authors:**` list, date, topics, and links header automatically from frontmatter).
+- When bibliographic details are known, end `body` with a `## Citation` section using a blockquote with full `First Last` author names (with an Oxford comma before `and`), year, italicized title, and publication/identifier details.
 - Do NOT fabricate authors, benchmarks, or results that are not in the Google Doc or verified arXiv metadata. Leave optional fields empty if unknown.
 - `key` must be lowercase words joined by single hyphens (a-z, 0-9, '-'), short and descriptive, and must not collide with any existing key.
 - `title` must not collide with any existing title.
-- `summary` must be one crisp sentence under 240 characters.
 - `date` must be `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` (or empty string if unknown).
 - `url` and `code` must be `https://` URLs (or empty string if unknown).
 - Writing & style rules (enforced by validation):
@@ -522,7 +516,6 @@ def normalize_draft(
 
     icon = str(draft.get("icon") or "").strip()[:16] or "📄"
     authors = _dedup_strings(draft.get("authors")) or list((arxiv_meta or {}).get("authors") or [])
-    venue = " ".join(str(draft.get("venue") or "").split()).strip() or None
     date = _valid_date(draft.get("date")) or _valid_date((arxiv_meta or {}).get("date"))
     summary = _clean_summary(draft.get("summary"))
 
@@ -537,8 +530,6 @@ def normalize_draft(
     frontmatter: dict[str, Any] = {"key": key, "title": title, "icon": icon}
     if authors:
         frontmatter["authors"] = authors
-    if venue:
-        frontmatter["venue"] = venue
     if date:
         frontmatter["date"] = date
     if summary:
