@@ -38,7 +38,7 @@ Runs marked * had a token estimate that was off by more than 25%. The misses in 
 
 ### After Changing the Formula
 
-This is how many of runs 1 to 7 come within 25% of the actual figure:
+This is how many of runs 1 to 7 (the runs from before the formula change) come within 25% of the actual figure:
 
 |  | Formula at the time | Today's formula |
 |---|---|---|
@@ -118,7 +118,7 @@ Now that AI Agent Wrapper supports **all models (we first only used it with Clau
 
 - **Take a heavier look at regression models for multi-model estimates.** Supporting all models means each provider uses tokens differently and prices them differently. Collecting runs across providers and training a model-aware regression model is essential for accurate token, cost, and time predictions.
 - **Refine the Agentic workflow vs. Regular chat handoff.** Adding the toggle between **agentic workflow** and **regular chat** gave smaller updates and quick questions a dedicated, lightweight path without the overhead of full task decomposition or **BMad** planning; next is making it effortless to hand off a chat session into a multi-agent run when a quick fix grows larger.
-- **Benchmark more runs across models and frameworks.** Every run in the tables above used Claude Opus 5.5 or Gemini 2.5 Flash; next is gathering real run data across other models and BMad spec-first runs to see where cost and quality diverge.
+- **Benchmark more runs across models and frameworks.** Every run in the tables above used Claude Opus 5.5 (later smaller updates used Gemini 2.5 Flash); next is gathering real run data across other models and BMad spec-first runs to see where cost and quality diverge.
 - **Make the choice of tools more dependable,** by doing more runs on different kinds of projects to see what works and what doesn't:
   - **Trusted servers first.** The app already offers only companies' official MCP servers. I want to check that it reliably picks the best one for the task.
   - **A custom server when there's no trusted one.** The app already builds one with FastMCP around the service's API. I want to confirm that it does so whenever it should, and only then.
