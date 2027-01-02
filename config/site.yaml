@@ -25,7 +25,7 @@ pages:
   - name: Projects
     slug: my-projects
     page_id: 447d0721050a8127b446fab4ddfcdcb4
-  - name: My projects gallery
+  - name: My Projects Gallery
     slug: all-projects
     page_id: 447d0721050a810dba4ed6e91016044b
   - name: Paper Reviews

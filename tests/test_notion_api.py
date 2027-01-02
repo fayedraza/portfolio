@@ -151,3 +151,31 @@ def test_list_custom_emojis_filters_by_name(fake_notion):
     assert filtered == [{"id": "e1", "name": "github"}]
     (req,) = fake_notion.calls("GET", "custom_emojis")
     assert req.query == {"page_size": "100", "name": "github"}
+
+
+def test_retrieve_and_update_database_and_data_source(fake_notion):
+    fake_notion.add("GET", "data_sources/ds1", (200, {"object": "data_source", "id": "ds1"}))
+    fake_notion.add("GET", "databases/db1", (200, {"object": "database", "id": "db1"}))
+    fake_notion.add("PATCH", "databases/db1", (200, {"object": "database", "id": "db1"}))
+    fake_notion.add("PATCH", "data_sources/ds1", (200, {"object": "data_source", "id": "ds1"}))
+
+    client = Notion(TOKEN, VERSION)
+    assert client.retrieve_data_source("ds1")["id"] == "ds1"
+    assert client.retrieve_database("db1")["id"] == "db1"
+    client.update_database(
+        "db1",
+        title_rich=[{"type": "text", "text": {"content": "My Projects"}}],
+        icon={"type": "emoji", "emoji": "🗂️"},
+    )
+    client.update_data_source(
+        "ds1",
+        title_rich=[{"type": "text", "text": {"content": "My Projects"}}],
+    )
+
+    (db_patch,) = fake_notion.calls("PATCH", "databases/db1")
+    assert db_patch.body == {
+        "title": [{"type": "text", "text": {"content": "My Projects"}}],
+        "icon": {"type": "emoji", "emoji": "🗂️"},
+    }
+    (ds_patch,) = fake_notion.calls("PATCH", "data_sources/ds1")
+    assert ds_patch.body == {"title": [{"type": "text", "text": {"content": "My Projects"}}]}

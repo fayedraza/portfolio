@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from notion_stub import (
-    api_error, block, list_response, mention, page, response_properties, rich,
+    api_error, block, data_source, database, list_response, mention, page, response_properties, rich,
 )
 from portfolio_sync.changes import ChangeSet, full_changeset
 from portfolio_sync.config import Settings, Target
@@ -14,7 +14,7 @@ from portfolio_sync.notion_api import Notion
 from portfolio_sync.report import Report
 from portfolio_sync.syncer import Syncer
 from samples import (
-    CAREER_DS, GALLERY_DS, HOME, PROJECTS, ROW, ROW2, WRITEUP,
+    CAREER_DS, GALLERY_DB, GALLERY_DS, HOME, PROJECTS, ROW, ROW2, WRITEUP,
     career_entry, career_yaml, make_project,
 )
 
@@ -178,11 +178,28 @@ def test_blank_row_is_reported_and_never_touched(notion_stub, settings):
     assert report.changes[0].action == "create"
 
 
+def _stub_gallery_metadata(
+    notion_stub,
+    *,
+    db_title: str = "My Projects",
+    ds_title: str = "My Projects",
+    icon: str | None = "🗂️",
+    database_id: str | None = GALLERY_DB,
+) -> None:
+    notion_stub.on(
+        "GET", rf"data_sources/{GALLERY_DS}",
+        data_source(GALLERY_DS, ds_title, database_id=database_id),
+    )
+    if database_id:
+        notion_stub.on("GET", rf"databases/{database_id}", database(database_id, db_title, icon=icon))
+
+
 def test_full_reconcile_archives_keyed_orphans_only(notion_stub, settings):
     orphan = parse_career(career_yaml([career_entry(key="old-job")]))[0]
     unkeyed_props = career_properties(orphan)
     unkeyed_props["Key"] = {"rich_text": []}
     unkeyed_props["Name"] = {"title": [{"type": "text", "text": {"content": "Hand-made row"}}]}
+    _stub_gallery_metadata(notion_stub)
     notion_stub.on("POST", rf"data_sources/{GALLERY_DS}/query", list_response([]))
     notion_stub.on(
         "POST", rf"data_sources/{CAREER_DS}/query",
@@ -200,6 +217,66 @@ def test_full_reconcile_archives_keyed_orphans_only(notion_stub, settings):
     (archive,) = notion_stub.writes()
     assert (archive.path, archive.body) == (f"pages/{ROW}", {"archived": True})
     assert any("Hand-made row" in w and "no Key" in w for w in report.warnings)
+
+
+def test_full_reconcile_updates_gallery_title_and_icon(notion_stub, settings):
+    _stub_gallery_metadata(notion_stub, db_title="My projects", ds_title="My projects", icon=None)
+    notion_stub.on("POST", rf"data_sources/{GALLERY_DS}/query", list_response([]))
+    notion_stub.on("POST", rf"data_sources/{CAREER_DS}/query", list_response([]))
+    notion_stub.on("PATCH", rf"databases/{GALLERY_DB}", database(GALLERY_DB, "My Projects", icon="🗂️"))
+    notion_stub.on("PATCH", rf"data_sources/{GALLERY_DS}", data_source(GALLERY_DS, "My Projects", database_id=GALLERY_DB))
+
+    report = run_sync(settings, Content(), full_changeset(Content()))
+
+    assert report.errors == []
+    assert [(c.entity, c.action) for c in report.changes] == [("gallery", "update")]
+    assert report.changes[0].details == ["title: 'My projects' → 'My Projects'", "icon: (none) → 🗂️"]
+    (db_patch,) = notion_stub.find("PATCH", rf"databases/{GALLERY_DB}")
+    assert db_patch.body["title"][0]["text"]["content"] == "My Projects"
+    assert db_patch.body["icon"] == {"type": "emoji", "emoji": "🗂️"}
+    (ds_patch,) = notion_stub.find("PATCH", rf"data_sources/{GALLERY_DS}")
+    assert ds_patch.body["title"][0]["text"]["content"] == "My Projects"
+
+
+def test_full_reconcile_sets_only_gallery_icon_when_title_already_matches(notion_stub, settings):
+    _stub_gallery_metadata(notion_stub, db_title="My Projects", ds_title="My Projects", icon=None)
+    notion_stub.on("POST", rf"data_sources/{GALLERY_DS}/query", list_response([]))
+    notion_stub.on("POST", rf"data_sources/{CAREER_DS}/query", list_response([]))
+    notion_stub.on("PATCH", rf"databases/{GALLERY_DB}", database(GALLERY_DB, "My Projects", icon="🗂️"))
+
+    report = run_sync(settings, Content(), full_changeset(Content()))
+
+    assert report.errors == []
+    assert [(c.entity, c.action) for c in report.changes] == [("gallery", "update")]
+    assert report.changes[0].details == ["icon: (none) → 🗂️"]
+    (db_patch,) = notion_stub.find("PATCH", rf"databases/{GALLERY_DB}")
+    assert db_patch.body == {"icon": {"type": "emoji", "emoji": "🗂️"}}
+    assert notion_stub.find("PATCH", rf"data_sources/{GALLERY_DS}") == []
+
+
+def test_full_reconcile_gallery_database_is_idempotent_with_variation_selector(notion_stub, settings):
+    _stub_gallery_metadata(notion_stub, db_title="My Projects", ds_title="My Projects", icon="🗂")
+    notion_stub.on("POST", rf"data_sources/{GALLERY_DS}/query", list_response([]))
+    notion_stub.on("POST", rf"data_sources/{CAREER_DS}/query", list_response([]))
+
+    report = run_sync(settings, Content(), full_changeset(Content()))
+
+    assert report.errors == []
+    assert report.changes == []
+    assert notion_stub.writes() == []
+
+
+def test_full_reconcile_gallery_database_dry_run_writes_nothing(notion_stub, settings):
+    _stub_gallery_metadata(notion_stub, db_title="My projects", ds_title="My projects", icon=None)
+    notion_stub.on("POST", rf"data_sources/{GALLERY_DS}/query", list_response([]))
+    notion_stub.on("POST", rf"data_sources/{CAREER_DS}/query", list_response([]))
+
+    report = run_sync(settings, Content(), full_changeset(Content()), dry_run=True)
+
+    assert report.errors == []
+    assert [(c.entity, c.action) for c in report.changes] == [("gallery", "update")]
+    assert report.changes[0].details == ["title: 'My projects' → 'My Projects'", "icon: (none) → 🗂️"]
+    assert notion_stub.writes() == []
 
 
 def _home_blocks(*paragraphs: str) -> list[dict]:

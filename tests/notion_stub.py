@@ -163,3 +163,28 @@ def page(page_id: str, properties: dict | None = None, icon: str | None = None) 
 
 def titled_page(page_id: str, title: str, icon: str | None = None) -> dict:
     return page(page_id, {"title": {"id": "title", "type": "title", "title": [rich(title)]}}, icon)
+
+
+def data_source(
+    data_source_id: str,
+    title: str,
+    *,
+    database_id: str | None = None,
+    icon: str | None = None,
+) -> dict:
+    return {
+        "object": "data_source",
+        "id": data_source_id,
+        "title": [rich(title)] if title else [],
+        "icon": {"type": "emoji", "emoji": icon} if icon else None,
+        "parent": {"type": "database_id", "database_id": database_id} if database_id else {},
+    }
+
+
+def database(database_id: str, title: str, icon: str | None = None) -> dict:
+    return {
+        "object": "database",
+        "id": database_id,
+        "title": [rich(title)] if title else [],
+        "icon": {"type": "emoji", "emoji": icon} if icon else None,
+    }

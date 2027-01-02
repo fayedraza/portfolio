@@ -46,6 +46,8 @@ from .richtext import (
 ABOUT_STOP_TYPES = {"child_database", "child_page"}
 MASS_ARCHIVE_LIMIT = 3
 LINKED_WRITEUP_PREFIX = "Full write-up:"
+GALLERY_DATABASE_TITLE = "My Projects"
+GALLERY_DATABASE_ICON = "🗂️"
 RESUME_LABEL = "Resume"  # shown on the page instead of the file name
 RESUME_PAGE_TITLE = "Resume"
 RESUME_PAGE_ICON = "📋"
@@ -148,6 +150,7 @@ class Syncer:
         for c in cs.removed_career:
             self._guard(f"career:{c.key}", lambda c=c: self._archive_career_key(c.key))
         if cs.full:
+            self._guard("gallery", self._sync_gallery_database)
             self._guard("gallery", self._archive_orphan_projects)
             self._guard("career", self._archive_orphan_career)
             if self._research_page is not None or self.content.research:
@@ -686,6 +689,54 @@ class Syncer:
         index = self._gallery_rows()
         for key in [k for k in index.by_key if k not in self.content.projects]:
             self._archive_project_key(key)
+
+    def _sync_gallery_database(self) -> None:
+        """Keep the Projects gallery database titled 'My Projects' with its emoji icon."""
+        ds = self.notion.retrieve_data_source(self.target.gallery_data_source)
+        parent = ds.get("parent") or {}
+        database_id = parent.get("database_id") if parent.get("type") == "database_id" else None
+
+        ds_title = to_plain(ds.get("title") or []).strip()
+        ds_title_changed = ds_title != GALLERY_DATABASE_TITLE
+
+        db_title_changed = False
+        db_icon_changed = False
+        details: list[str] = []
+
+        if database_id:
+            db = self.notion.retrieve_database(database_id)
+            db_title = to_plain(db.get("title") or []).strip()
+            db_icon = page_emoji(db)
+            db_title_changed = db_title != GALLERY_DATABASE_TITLE
+            db_icon_changed = not _same_icon(db_icon, GALLERY_DATABASE_ICON)
+            if db_title_changed:
+                details.append(f"title: '{db_title or '(empty)'}' → '{GALLERY_DATABASE_TITLE}'")
+            if db_icon_changed:
+                details.append(f"icon: {db_icon or '(none)'} → {GALLERY_DATABASE_ICON}")
+        else:
+            self.report.warnings.append(
+                f"gallery: data source {self.target.gallery_data_source} has no parent database_id; "
+                "could not check or set the database icon."
+            )
+
+        if ds_title_changed and not db_title_changed:
+            details.append(f"data source title: '{ds_title or '(empty)'}' → '{GALLERY_DATABASE_TITLE}'")
+
+        if not details:
+            return
+        if not self.dry_run:
+            if database_id and (db_title_changed or db_icon_changed):
+                self.notion.update_database(
+                    database_id,
+                    title_rich=plain_rich_text(GALLERY_DATABASE_TITLE) if db_title_changed else None,
+                    icon=emoji_icon(GALLERY_DATABASE_ICON) if db_icon_changed else None,
+                )
+            if ds_title_changed:
+                self.notion.update_data_source(
+                    self.target.gallery_data_source,
+                    title_rich=plain_rich_text(GALLERY_DATABASE_TITLE),
+                )
+        self.report.add("gallery", "update", details)
 
     # ------------------------------------------------------------ research
     def _sync_research_body(self, r: ResearchPaper, page_id: str, details: list[str]) -> None:
