@@ -55,3 +55,7 @@ PagedAttention is an attention algorithm implemented in vLLM that adapts operati
 
 - **Prefix reuse vs. invalidation:** Shared prefixes pay off most when KV blocks stay resident without churn; partial prompt edits near the front invalidate downstream prefix matches and force recomputation or re-allocation.
 - **Serving trade-offs:** Block size balances internal tail waste against page-table/kernel overhead, while eviction and routing policies directly shape tail latency and cache hit rates.
+
+## Citation
+
+> Woosuk Kwon, Zhuohan Li, Siyuan Zhuang, Ying Sheng, Lianmin Zheng, Cody Hao Yu, Joseph E. Gonzalez, Hao Zhang, and Ion Stoica (2023). *Efficient Memory Management for Large Language Model Serving with PagedAttention*. Proceedings of the ACM SIGOPS 29th Symposium on Operating Systems Principles (SOSP '23), 611–626. arXiv:2309.06180.

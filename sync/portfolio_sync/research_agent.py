@@ -283,7 +283,8 @@ _RESPONSE_SCHEMA: dict[str, Any] = {
             "type": "STRING",
             "description": (
                 "Clean Markdown notes starting directly with ## Overview followed by other ## headings "
-                "(e.g. ## Key Takeaways, ## Notes). Do not put summary text or a citation before ## Overview. "
+                "(e.g. ## Key Takeaways, ## Notes) and ending with ## Citation (using full First Last author names). "
+                "Do not put summary text or a citation before ## Overview. "
                 "Preserve all main points from the author's Google Doc accurately; do not invent claims."
             ),
         },
@@ -295,7 +296,8 @@ _SYSTEM_PROMPT = """You turn a software engineer's personal Google Doc review no
 Rules:
 - Preserve every main point, critique, and insight from the user's Google Doc notes faithfully in clear, natural Markdown (`##` / `###` headings, paragraphs, `-` bullets with **bold lead-ins**, tables, quotes, code fences).
 - Write from the perspective of a reviewer summarizing and describing the paper (e.g. "the authors introduce...", "the paper proposes..."), never as if the user authored the paper.
-- Start `body` directly with `## Overview` — do NOT include a top-level `# Title`, frontmatter, a pre-overview summary/blurb, or a duplicate `## Citation` / author-list section (the renderer adds the title, `**Authors:**` list, date, topics, and links header automatically from frontmatter).
+- Start `body` directly with `## Overview` — do NOT include a top-level `# Title`, frontmatter, a pre-overview summary/blurb, or a citation before `## Overview` (the renderer adds the title, `**Authors:**` list, date, topics, and links header automatically from frontmatter).
+- When bibliographic details are known, end `body` with a `## Citation` section using a blockquote with full `First Last` author names (with an Oxford comma before `and`), year, italicized title, and publication/identifier details.
 - Do NOT fabricate authors, benchmarks, or results that are not in the Google Doc or verified arXiv metadata. Leave optional fields empty if unknown.
 - `key` must be lowercase words joined by single hyphens (a-z, 0-9, '-'), short and descriptive, and must not collide with any existing key.
 - `title` must not collide with any existing title.

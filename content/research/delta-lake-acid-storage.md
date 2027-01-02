@@ -67,3 +67,7 @@ Delta Lake is an open-source storage layer designed to provide ACID transactiona
 ## The Lakehouse Paradigm
 
 By layering DBMS-style metadata, ACID transactions, data skipping, and background layout optimization directly onto low-cost cloud object storage, Delta Lake bridges the gap between flexible data lakes and structured data warehouses without locking storage behind a proprietary service.
+
+## Citation
+
+> Michael Armbrust, Tathagata Das, Li Sun, Burak Yavuz, Shixiong Zhu, Mukul Murthy, Joseph Torres, Herman van Hovell, Adrian Ionescu, Ala Luszczak, Michal Switakowski, Maciej Szafranski, Xiao Li, Takuya Ueshin, Mostafa Mokhtar, Peter Boncz, Ali Ghodsi, Sameer Paranjpye, Pieter Senster, Reynold Xin, and Matei Zaharia (2020). *Delta Lake: High-Performance ACID Table Storage over Cloud Object Stores*. Proceedings of the VLDB Endowment (PVLDB), 13(12), 3411–3424. DOI: 10.14778/3415478.3415560.
