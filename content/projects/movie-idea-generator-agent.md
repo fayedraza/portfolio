@@ -75,7 +75,6 @@ The first version used CrewAI to run the agents, and the recommendation agent ca
 ## Where It Stands?
 
 - **The catalog is only a sample.** It needs many more titles to be useful.
-- **The CLI needs a few fixes to run live.** The test suite passes with mocked OpenAI calls, but the terminal app currently has a few runtime gaps: the API-key check never returns True (so the CLI exits early), the config imports an untracked secrets file while the package metadata still lists CrewAI instead of OpenAI, and the genre prompt asks for a JSON array while requesting JSON object output.
 
 **Code:** [github.com/fayedraza/Movie-Idea-Generator-Agent](https://github.com/fayedraza/Movie-Idea-Generator-Agent)
 

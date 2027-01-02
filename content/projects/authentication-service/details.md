@@ -38,7 +38,7 @@ The pipeline creates test logins, scores them, and reports on what looks suspici
 
 ![The fraud simulation, from a code change to a report](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/authentication-service-dagger.png)
 
-| Step | What happens |
+| Step | What Happens? |
 |---|---|
 | **1. Create accounts** | Makes 20 made-up users: 10 on the developer plan and 10 on the pro plan |
 | **2. Create logins** | Makes 20 logins and gives about a third of them a suspicious time, between midnight and 5 a.m. |

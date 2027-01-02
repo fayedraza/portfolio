@@ -16,13 +16,13 @@ manage_subpages: false
 
 ## What Is It?
 
-Portfolio Sync is an automation tool and repository framework designed to streamline how portfolio content, projects, and career milestones are managed and published. Instead of manually editing pages in Notion or maintaining duplicate site files, this project uses a GitOps-inspired workflow where Markdown files and structured configs act as the single source of truth.
+Portfolio Sync is an automation tool and repository framework designed to streamline how portfolio content, projects, and career milestones are managed and published. Instead of manually editing pages in Notion or maintaining duplicate site files, this project uses a GitOps-inspired workflow where markdown files and structured configs act as the single source of truth.
 
 The repository automates synchronization between version-controlled content and Notion databases, ensuring that portfolio viewers and the live database always reflect the latest updates without manual web UI intervention.
 
 ## What Does It Do?
 
-- **Content-as-Code Sync.** Automatically validates and syncs local Markdown write-ups, project metadata, and career history directly to Notion pages and databases.
+- **Content-as-Code Sync.** Automatically validates and syncs local markdown write-ups, project metadata, and career history directly to Notion pages and databases.
 - **Automated CI/CD Workflows.** Leverages GitHub Actions to trigger dry-runs, validations, and production syncs whenever updates are pushed to the main branch.
 - **Schema Validation & Staging.** Enforces strict schema validation against allowed topics, languages, and statuses to prevent sync errors and maintain data integrity.
 
@@ -30,7 +30,7 @@ The repository automates synchronization between version-controlled content and 
 
 ![How portfolio changes sync from GitHub to Notion](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/portfolio-diagram.png)
 
-1. **Validate on every PR.** Unit tests and `portfolio-sync validate` check frontmatter, dates, URLs, and allowed Notion select options before anything can merge.
+1. **Validate on every PR.** Unit tests and `portfolio-sync validate` check front matter, dates, URLs, and allowed Notion select options before anything can merge.
 2. **Stage automatically on merge.** Merging to `main` diffs changes since the `notion/staging` tag and updates a private staging copy in Notion.
 3. **Promote to production on approval.** Publishing to the live page requires manually running the workflow with `publish` ticked and approving the production deployment.
 
