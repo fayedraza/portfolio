@@ -260,7 +260,7 @@ _RESPONSE_SCHEMA: dict[str, Any] = {
         "authors": {
             "type": "ARRAY",
             "items": {"type": "STRING"},
-            "description": "List of paper author names, if known.",
+            "description": "List of paper author full names in 'First Last' format, if known.",
         },
         "date": {
             "type": "STRING",
@@ -268,7 +268,7 @@ _RESPONSE_SCHEMA: dict[str, Any] = {
         },
         "url": {
             "type": "STRING",
-            "description": "Direct https:// URL to the paper (arXiv, PDF, or DOI).",
+            "description": "Direct https:// URL to the paper (prefer direct PDF or arXiv URL over paywalled redirects).",
         },
         "code": {
             "type": "STRING",
@@ -284,6 +284,7 @@ _RESPONSE_SCHEMA: dict[str, Any] = {
             "description": (
                 "Clean Markdown notes starting directly with ## Overview followed by other ## headings "
                 "(e.g. ## Key Takeaways, ## Notes). Do not put summary text or a duplicate ## Citation section in body. "
+                "Use $...$ inline LaTeX for math expressions and 2-space indented sub-bullets for analogies/examples under their concept bullet. "
                 "Preserve all main points from the author's Google Doc accurately; do not invent claims."
             ),
         },
@@ -293,9 +294,12 @@ _RESPONSE_SCHEMA: dict[str, Any] = {
 _SYSTEM_PROMPT = """You turn a software engineer's personal Google Doc review notes about a research paper into a structured JSON record for a portfolio website.
 
 Rules:
-- Preserve every main point, critique, and insight from the user's Google Doc notes faithfully in clear, natural Markdown (`##` / `###` headings, paragraphs, `-` bullets with **bold lead-ins**, tables, quotes, code fences).
+- Preserve every main point, critique, analogy, worked example, and insight from the user's Google Doc notes faithfully in clear, natural Markdown (`##` / `###` headings, paragraphs, `-` bullets with **bold lead-ins**, tables, quotes, code fences).
+- Place analogies and worked examples as one-level indented sub-bullets (`  - **Analogy:** ...` or `  - **Example:** ...`) directly beneath the specific concept bullet they illustrate (at most one nesting level).
 - Write from the perspective of a reviewer summarizing and describing the paper (e.g. "the authors introduce...", "the paper proposes..."), never as if the user authored the paper.
 - Start `body` directly with `## Overview` — do NOT include a top-level `# Title`, frontmatter, a pre-overview summary/blurb, or a duplicate `## Citation` / author-list section anywhere in `body` (the renderer adds the title, `**Authors:**` list, date, topics, and links header automatically from frontmatter).
+- List `authors` as full `First Last` names (never `Last, F.`). Keep `date` (do not emit `venue` or `summary`). Prefer direct PDF or arXiv links for `url` when available.
+- Format inline mathematical variables and equations using clean LaTeX wrapped in single `$...$` (e.g. `$q$`, `$K$`, `$\\text{softmax}\\left(\\frac{q_t K^\\top}{\\sqrt{d_k}}\\right) \\cdot V$`) so Notion renders them as native inline equations. Use standard LaTeX (`\\frac`, `\\cdot`, `\\sqrt`, `\\top`) with no leading/trailing spaces inside `$...$`.
 - Do NOT fabricate authors, benchmarks, or results that are not in the Google Doc or verified arXiv metadata. Leave optional fields empty if unknown.
 - `key` must be lowercase words joined by single hyphens (a-z, 0-9, '-'), short and descriptive, and must not collide with any existing key.
 - `title` must not collide with any existing title.
@@ -304,7 +308,7 @@ Rules:
 - Writing & style rules (enforced by validation):
   - Use Title Case on all `##` and `###` headings (preserve acronyms and technical terms like `KV`, `GPU`, `vLLM`, `ACID`, `` `_delta_log` ``).
   - End any heading starting with `What`, `What's`, `Why`, `How`, `Where`, `When`, `Who`, or `Which` with `?`.
-  - Always use the Oxford (serial) comma in lists of three or more items.
+  - Always use the Oxford (serial) comma in lists of three or more items (`a, b, and c`) across prose, tables, captions, headings, and titles.
   - Avoid split-word bolding, spaces inside `**bold**` markers, double spaces, and trailing whitespace.
 """
 

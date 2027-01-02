@@ -36,7 +36,7 @@ Every agent creating or editing portfolio pages under `content/` (`about.md`, `p
 - **Unsplash photo attribution:** any Unsplash image on a project page must use the standard caption format:
   `![Photo by [Author Name](https://unsplash.com/@handle) on [Unsplash](https://unsplash.com/photos/...)](https://...)`
 - **Footer order:** on `content/projects/<key>.md`, always place `## Read More` (when present) **before** `**Code:**`, and `**Code:**` **before** `**Last updated:**`.
-- **Research paper layout:** on `content/research/<key>.md`, put full author names in frontmatter `authors:` and keep `date:` (omit `venue:` and `summary:`). Start the body directly with `## Overview` and do not add a pre-overview summary quote or duplicate `## Citation` section (the top header already displays authors, date, topics, and links).
+- **Research paper layout:** on `content/research/<key>.md`, put full `First Last` author names in frontmatter `authors:`, keep `date:` (omit `venue:` and `summary:`), and prefer direct PDF or arXiv links for `url:`. Start the body directly with `## Overview` and do not add a pre-overview summary quote or duplicate `## Citation` section (the top header already displays authors, date, topics, and links). Format inline math with clean `$...$` LaTeX (rendered as native Notion equations), and nest analogies or examples one level under the concept bullet they illustrate (`  - **Example:** ...`).
 
 ## 5. Verification
 
