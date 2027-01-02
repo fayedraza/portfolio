@@ -29,7 +29,7 @@ It's a small project in two parts: the idea generator, which is built as a termi
 
 ## How It Works?
 
-![How a prompt moves through the three sequential agents and how the separate Recommender API works](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-diagram.png?v=2)
+![How a prompt moves through the three sequential agents, and how the separate Recommender API works](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-diagram.png?v=2)
 
 ### 1. Describe What You Want
 
@@ -37,7 +37,7 @@ Enter a prompt in the terminal in your own words.
 
 ### 2. Three Agents Take Turns
 
-| Agent | What it does |
+| Agent | What it Does? |
 |---|---|
 | **Genre analyzer** | Asks for two to four genres that fit the prompt |
 | **Recommendation agent** | Asks for one movie and one book in those genres |
@@ -51,7 +51,7 @@ You get the genres, both recommendations, and the movie idea together. If a requ
 
 ## Example Walkthrough
 
-![Illustrative walkthrough of a prompt through the three agents and a sample Recommender API call](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-example.png)
+![Illustrative walkthrough of a prompt through the three agents, and a sample Recommender API call](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-example.png)
 
 ## How It Has Changed?
 
@@ -59,7 +59,7 @@ The first version used CrewAI to run the agents, and the recommendation agent ca
 
 ## Tech Stack
 
-| Part | Built with |
+| Part | Built With |
 |---|---|
 | Idea generator | Python, OpenAI API (GPT-3.5 Turbo) |
 | Recommender API | FastAPI, scikit-learn |

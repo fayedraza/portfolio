@@ -1,11 +1,12 @@
 """Tests for deterministic grammar and writing-style validation (portfolio_sync.style)."""
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from portfolio_sync.content import load_content, validate
+from portfolio_sync.content import Subpage, load_content, validate
 from portfolio_sync.style import (
     check_bold_formatting,
     check_heading,
@@ -102,6 +103,27 @@ def test_missing_oxford_comma_is_caught(sentence):
     issues = check_oxford_comma_text(sentence, "content/projects/demo.md", 1)
     assert issues, f"expected oxford-comma issue for: {sentence}"
     assert all(i.rule == "oxford-comma" for i in issues)
+
+
+def test_oxford_comma_checked_on_headings_and_subpage_titles():
+    body = "## Expected vs. Actual: Tokens, Cost and Time\n\nDetails.\n"
+    issues = check_markdown_body(body, "content/projects/demo.md", is_project=False)
+    assert any(i.rule == "oxford-comma" for i in issues)
+
+    content = make_content([(PROJECT_PATH, project_md(manage_subpages=True))])
+    project = next(iter(content.projects.values()))
+    content.projects[project.key] = replace(
+        project,
+        subpages=(
+            Subpage(
+                title="Demo in Detail: Logic, BAML and Dagger",
+                body="Body text.\n",
+                source=f"content/projects/{project.key}/details.md",
+            ),
+        ),
+    )
+    errors = validate(content, ALLOWED)
+    assert any("oxford-comma" in e for e in errors)
 
 
 @pytest.mark.parametrize(

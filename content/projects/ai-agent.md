@@ -66,7 +66,7 @@ After choosing a project and model, toggle between **Regular chat** and **Agenti
 
 For smaller updates or quick questions, switch the toggle to **regular chat**. You get a direct multi-turn conversation with optional repo and custom-file context, streaming replies, and proposed file diffs side by side — so you can review, write, and push to GitHub without spinning up a full multi-agent plan.
 
-![Multi-turn Regular chat showing the workspace mode toggle, custom file context, and side-by-side proposed file diffs](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-chat.png)
+![Multi-turn regular chat showing the workspace mode toggle, custom file context, and side-by-side proposed file diffs](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-chat.png)
 
 ### For Agentic Workflow Builds
 
@@ -100,7 +100,7 @@ The **summary** compares the run with its estimate, and the **replay** shows the
 
 ## Tech Stack
 
-| Part | Built with |
+| Part | Built With |
 |---|---|
 | Web app | Next.js, React, TypeScript, Tailwind CSS |
 | Canvas | React Flow |

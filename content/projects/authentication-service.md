@@ -56,7 +56,7 @@ A score of 0.7 or more opens an alert. More high-risk events from the same perso
 
 ## Tech Stack
 
-| Part | Built with |
+| Part | Built With |
 |---|---|
 | Authentication API | Python, FastAPI, SQLAlchemy |
 | Fraud server | Python, FastAPI |
@@ -76,7 +76,7 @@ A score of 0.7 or more opens an alert. More high-risk events from the same perso
 
 How the fraud scoring works, why I used BAML and Dagger, and what the simulation pipeline does:
 
-<!-- The page 'Authentication Service in Detail: Fraud Logic, BAML and Dagger' sits here. Its text is in authentication-service/details.md -->
+<!-- The page 'Authentication Service in Detail: Fraud Logic, BAML, and Dagger' sits here. Its text is in authentication-service/details.md -->
 
 **Code:** [github.com/fayedraza/authentication-service](https://github.com/fayedraza/authentication-service)
 
