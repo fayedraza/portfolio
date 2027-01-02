@@ -28,7 +28,7 @@ PagedAttention is an attention algorithm implemented in vLLM that adapts operati
 ## KV Cache Fundamentals & Attention Math
 
 - **Role of Q, K, and V:** During autoregressive decoding, each token produces a query vector ($q$), key vector ($k$), and value vector ($v$). Caching prior $K$ and $V$ tensors avoids recomputing projections for earlier positions at every decode step.
-- **Dot-product attention mechanics:** Current-token attention scores are computed against cached keys using scaled dot products ($\text{softmax}({q}_{t}{K}^{\top }/\sqrt{{d}_{k}})V$), making KV cache memory growth linear in both sequence length and batch size.
+- **Dot-product attention mechanics:** Current-token attention scores are computed against cached keys using scaled dot products ($\text{softmax}\left(\frac{q_t K^\top}{\sqrt{d_k}}\right) \cdot V$), making KV cache memory growth linear in both sequence length and batch size.
 - **Serving bottleneck:** Even when compute is underutilized at small-to-medium batch sizes, KV cache footprint often dictates maximum concurrent batch size and throughput.
 
 ## Why Contiguous KV Caches Waste GPU Memory?
