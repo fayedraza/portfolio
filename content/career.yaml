@@ -12,7 +12,7 @@
   current: false
 
 - key: berkeley-masters-data-science
-  name: "Master's in Data Science"
+  name: "Master's in Machine Learning and Data Science"
   organization: "University of California, Berkeley"
   type: Education
   period: "Sep 2025 – May 2027 (expected)"
