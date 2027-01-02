@@ -4,8 +4,16 @@ from __future__ import annotations
 import re
 
 MAX_TEXT = 2000
-_INLINE = re.compile(r"\*\*(.+?)\*\*|\[([^\]]+)\]\((https?://[^)\s]+)\)")
+_INLINE = re.compile(
+    r"\*\*(.+?)\*\*"
+    r"|\[([^\]]+)\]\((https?://[^)\s]+)\)"
+    r"|(?<!\\)(?<!\$)\$(?!\$)([^\s$](?:[^$\n]*?[^\s$\\])?)\$(?!\$)(?!\d)"
+)
 _CUSTOM_EMOJI = re.compile(r"^:([A-Za-z0-9_-]+):$")
+
+
+def equation_run(expression: str) -> dict:
+    return {"type": "equation", "equation": {"expression": expression}}
 
 
 def text_runs(content: str, *, bold: bool = False, link: str | None = None) -> list[dict]:
@@ -26,7 +34,7 @@ def plain_rich_text(content: str | None) -> list[dict]:
 
 
 def inline_rich_text(md: str) -> list[dict]:
-    """Supports **bold** and [label](https://url); everything else is literal text."""
+    """Supports **bold**, [label](https://url), and $inline math$; everything else is literal text."""
     out: list[dict] = []
     pos = 0
     for match in _INLINE.finditer(md):
@@ -34,8 +42,10 @@ def inline_rich_text(md: str) -> list[dict]:
             out += text_runs(md[pos:match.start()])
         if match.group(1) is not None:
             out += text_runs(match.group(1), bold=True)
-        else:
+        elif match.group(2) is not None:
             out += text_runs(match.group(2), link=match.group(3))
+        else:
+            out.append(equation_run(match.group(4)))
         pos = match.end()
     if pos < len(md):
         out += text_runs(md[pos:])
@@ -84,15 +94,21 @@ def to_plain(rich: list[dict] | None) -> str:
     for run in rich or []:
         if "plain_text" in run:
             parts.append(run["plain_text"])
+        elif run.get("type") == "equation":
+            parts.append((run.get("equation") or {}).get("expression", ""))
         else:
             parts.append((run.get("text") or {}).get("content", ""))
     return "".join(parts)
 
 
 def signature(rich: list[dict] | None) -> tuple:
-    """Comparable form of rich text: text runs (merged), links, bold, page and custom emoji mentions."""
+    """Comparable form of rich text: text runs (merged), equations, links, bold, page and custom emoji mentions."""
     sig: list[tuple] = []
     for run in rich or []:
+        if run.get("type") == "equation":
+            expr = (run.get("equation") or {}).get("expression", run.get("plain_text", ""))
+            sig.append(("eq", expr))
+            continue
         page_id = mentioned_page_id(run)
         if page_id:
             color = (run.get("annotations") or {}).get("color") or "default"
