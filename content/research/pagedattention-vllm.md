@@ -34,7 +34,9 @@ PagedAttention is an attention algorithm implemented in vLLM that adapts operati
 ## Why Contiguous KV Caches Waste GPU Memory?
 
 - **Internal fragmentation:** Pre-allocating contiguous buffers for `max_seq_len` leaves large unused tails for shorter generations.
+  - **Bookshelf analogy:** Buying a whole bookshelf just to fit one 10-page picture book.
 - **External fragmentation:** Variable-length requests allocate and free contiguous slots at different times, leaving free capacity stranded across non-adjacent regions.
+  - **Bookshelf analogy:** A bookshelf where a long set of books leaves unused gaps, yet a big book still can't fit in any of them, forcing it onto another row.
 - **Over-reservation:** Because output lengths are unknown up front, conservative reservations cap concurrency well below what physical VRAM could otherwise support.
 
 ## PagedAttention: Virtual Memory Paging for KV Tensors
