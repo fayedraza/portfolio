@@ -11,7 +11,7 @@ There are two ways to score an event: fixed rules, or an AI model. The rules are
 
 Both look at the same warning signs. This is how we add the scores up for regular rules:
 
-| What happened? | Added to the score |
+| What Happened? | Added to the Score |
 |---|---|
 | **Failed logins in 5 minutes** | 3 to 5: 0.3. 6 to 10: 0.5. 11 or more: 0.7 |
 | **Failed two-factor codes in 5 minutes** | 3 to 5: 0.4. 6 to 10: 0.6. 11 or more: 0.8 |

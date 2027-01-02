@@ -37,7 +37,7 @@ Enter a prompt in the terminal in your own words.
 
 ### 2. Three Agents Take Turns
 
-| Agent | What it Does? |
+| Agent | What It Does? |
 |---|---|
 | **Genre analyzer** | Asks for two to four genres that fit the prompt |
 | **Recommendation agent** | Asks for one movie and one book in those genres |

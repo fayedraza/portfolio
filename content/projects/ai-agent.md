@@ -42,7 +42,7 @@ I wanted one interface that made any AI model easier to direct, and kept me in c
 
 Running a team of agents is a lot like running an airport. Many flights are in the air at once, some can't leave until another lands, and each needs a route that doesn't waste fuel. Pilots fly the planes, but the control tower keeps them in order.
 
-| At an airport | In AI Agent Wrapper |
+| At an Airport | In AI Agent Wrapper |
 |---|---|
 | **Flight** | An agent working on one part of the task |
 | **Control tower** | The orchestrator, which decides when each agent starts |

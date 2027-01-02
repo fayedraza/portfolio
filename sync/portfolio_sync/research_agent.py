@@ -323,7 +323,7 @@ Rules:
 - `date` must be `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` (or empty string if unknown).
 - `url` and `code` must be `https://` URLs (or empty string if unknown).
 - Writing & style rules (enforced by validation):
-  - Use Title Case on all `##` and `###` headings (preserve acronyms and technical terms like `KV`, `GPU`, `vLLM`, `ACID`, `` `_delta_log` ``).
+  - Use Title Case on all `##` and `###` headings and Markdown table column headers (keep minor words like `of`, `in`, `at`, `the`, `to`, `for`, `and` lowercase unless first/last; preserve acronyms and technical terms like `KV`, `GPU`, `vLLM`, `ACID`, `` `_delta_log` ``).
   - End any heading starting with `What`, `What's`, `Why`, `How`, `Where`, `When`, `Who`, or `Which` with `?`.
   - Always use the Oxford (serial) comma in lists of three or more items (`a, b, and c`) across prose, tables, captions, headings, and titles.
   - Avoid split-word bolding, spaces inside `**bold**` markers, double spaces, and trailing whitespace.

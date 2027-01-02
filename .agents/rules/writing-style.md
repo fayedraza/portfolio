@@ -6,13 +6,13 @@ description: Grammar, punctuation, heading, and formatting rules for all portfol
 
 Every agent creating or editing portfolio pages under `content/` (`about.md`, `projects/*.md`, `projects/*/*.md`, `research/*.md`, and `career.yaml`) **must** follow these rules. Most of them are also enforced automatically by `portfolio-sync validate` (`sync/portfolio_sync/style.py`).
 
-## 1. Headings (`##`, `###`, and `about.md` `heading`)
+## 1. Headings (`##`, `###`, `about.md` `heading`) & Table Column Headers
 
-- **Use Title Case** on every Markdown heading (`##`, `###`) and `content/about.md` `heading`.
+- **Use Title Case** on every Markdown heading (`##`, `###`), every Markdown table column header, and `content/about.md` `heading`.
   - Capitalize the first word, the last word, any word immediately after `:`, `—`, `–`, or a numbered prefix (`1.`, `1st:`), and all major words (including short verbs, pronouns, and adverbs like `Is`, `It`, `It's`, `Do`, `Be`, `Me`, `My`, `I`, `I'd`, `Are`, `How`, `Why`, `What`, `What's`, `Where`).
   - Keep minor words lowercase unless they are in a boundary position: `a, an, and, as, at, but, by, for, from, in, into, nor, of, on, onto, or, over, per, the, to, up, via, vs., with`.
   - Preserve acronyms and mixed-case technical terms as written (`AI`, `API`, `BAML`, `MCP`, `ACID`, `KV`, `GPU`, `LLMs`, `CI/CD`, `I/O`, `vLLM`, `FastAPI`, `FastMCP`, `PySpark`, `BMad`, `GitHub`, `PagedAttention`, `iOS`, `macOS`, backticked identifiers).
-  - Examples: `## What Is It?`, `## What Does It Do?`, `## How It Works?`, `## Tech Stack`, `### 3. Watch and Steer`, `### What Surprised Me the Most?`.
+  - Examples: `## What Is It?`, `## What Does It Do?`, `## How It Works?`, `## Tech Stack`, `### 3. Watch and Steer`, `### What Surprised Me the Most?`; table headers like `| Part | Built With |`, `| At an Airport | In AI Agent Wrapper |`, `| Formula at the Time | Today's Formula |`.
 - **End question-word headings with `?`.** Any heading starting with `What`, `What's`, `Why`, `How`, `Where`, `When`, `Who`, or `Which` must end with `?` (e.g., `## Why I Built It?`, `## How It's Built?`, `## What's Next?`, `## Where It Stands?`).
 - **Do not rename existing sub-page frontmatter `title` values** unless explicitly asked: `syncer.py` matches Notion child pages by exact `title`, so renaming creates a duplicate child page.
 
