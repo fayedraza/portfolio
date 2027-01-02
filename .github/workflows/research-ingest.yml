@@ -1,9 +1,10 @@
 name: Research paper ingest
 
 on:
-  # Runs once a week on Saturdays at 14:00 UTC (9-10 AM US Eastern).
+  # Runs once a week on Saturdays at 14:17 UTC (9:17-10:17 AM US Eastern),
+  # offset from :00 to avoid top-of-the-hour GitHub Actions cron drops.
   schedule:
-    - cron: "0 14 * * 6"
+    - cron: "17 14 * * 6"
   # Ad-hoc trigger anytime from Actions -> Research paper ingest -> Run workflow.
   workflow_dispatch:
     inputs:
