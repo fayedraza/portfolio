@@ -42,14 +42,14 @@ Delta Lake is an open-source storage layer designed to provide ACID transactiona
 - **Object store characteristics:** Cloud stores act as low-cost key-value stores where updating an object requires rewriting the entire file atomically.
 - **No multi-object atomicity:** Writing or updating multiple Parquet files across a directory risks exposing partial writes to concurrent readers or corrupting table state if a job fails mid-flight.
 - **Eventual consistency:** Even after successful writes, concurrent clients may observe inconsistent subsets of newly written or deleted objects depending on storage engine guarantees.
-- **Metadata and listing overhead:** Listing objects across deep partition directories and fetching per-file footer statistics from Parquet/ORC introduces high-latency round trips at petabyte scale.
+- **Metadata and listing overhead:** Listing objects across large directories (even when partitioned) and reading per-object statistics (such as Parquet or ORC file footers) introduces expensive, high-latency reads.
 
 ## Core Storage Format: Data Files + `_delta_log`
 
 - **Immutable Parquet data files:** Each table is a directory containing uniquely named (typically GUID-based) columnar Parquet files. The active file set is tracked strictly by the transaction log rather than expensive directory listings.
 - **The `_delta_log` transaction log:** Every commit atomically appends an ordered JSON log entry inside the `_delta_log/` directory, recording discrete actions like `add`, `remove` (tombstones), metadata changes, and `protocol` versions.
 - **Periodic Parquet checkpoints:** To keep state reconstruction fast as history grows, Delta Lake compacts non-redundant log actions into native Parquet checkpoint files (every 10 commits by default), which query engines can read in parallel.
-- **Protocol evolution and provenance:** The `protocol` action tracks minimum reader and writer versions so new storage format features can roll out safely while preserving backward compatibility.
+- **Protocol evolution and provenance:** The protocol action tracks the minimum Delta protocol version required to read or write a table so new features can roll out while preserving compatibility, and a separate commitInfo action records provenance (such as which user performed an operation).
 
 ## ACID Guarantees and Isolation Levels
 
