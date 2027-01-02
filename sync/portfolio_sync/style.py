@@ -407,6 +407,45 @@ def check_whitespace_and_punctuation(text: str, source: str, line: int | None = 
     return issues
 
 
+def check_table_header_cell(cell: str, source: str, line: int | None = None) -> list[StyleIssue]:
+    """Validate that a Markdown table column header uses Title Case and '?' on question starters."""
+    cleaned = cell.strip()
+    if not cleaned:
+        return []
+    issues: list[StyleIssue] = []
+    expected = expected_title_case(cleaned)
+    if expected != cleaned:
+        issues.append(
+            StyleIssue(
+                source=source,
+                line=line,
+                rule="title-case-table-header",
+                message=f"table column header '{cleaned}' should use Title Case: '{expected}'",
+            )
+        )
+    tokens = _SPLIT_TOKEN_RE.findall(cleaned)
+    first_alpha = next(
+        (
+            re.sub(r"^[^A-Za-z]+|[^A-Za-z']+$", "", t).lower()
+            for t in tokens
+            if not (t.startswith("`") and t.endswith("`"))
+            and not _ORDINAL_OR_NUM_RE.match(t)
+            and any(c.isalpha() for c in t)
+        ),
+        "",
+    )
+    if first_alpha in QUESTION_STARTERS and not cleaned.rstrip().endswith("?"):
+        issues.append(
+            StyleIssue(
+                source=source,
+                line=line,
+                rule="question-table-header-mark",
+                message=f"question table column header '{cleaned}' should end with '?'",
+            )
+        )
+    return issues
+
+
 # ----------------------------------------------------------- Markdown document
 def check_markdown_body(body: str, source: str, *, is_project: bool = False) -> list[StyleIssue]:
     issues: list[StyleIssue] = []
@@ -414,8 +453,10 @@ def check_markdown_body(body: str, source: str, *, is_project: bool = False) -> 
     read_more_line: int | None = None
     code_line: int | None = None
     updated_line: int | None = None
+    lines = body.splitlines()
 
-    for lineno, raw_line in enumerate(body.splitlines(), start=1):
+    for idx, raw_line in enumerate(lines):
+        lineno = idx + 1
         if _FENCE_RE.match(raw_line):
             in_fence = not in_fence
             continue
@@ -458,10 +499,14 @@ def check_markdown_body(body: str, source: str, *, is_project: bool = False) -> 
                     )
 
         issues.extend(check_bold_formatting(raw_line, source, lineno))
-        # Check Oxford comma on prose, bullets, image captions, and table cells.
+        # Check table headers (Title Case) and Oxford commas on prose, bullets, captions, and table cells.
         if stripped.startswith("|") and stripped.endswith("|"):
+            is_table_header = idx + 1 < len(lines) and bool(_TABLE_SEP_RE.match(lines[idx + 1].strip()))
             for cell in stripped.strip("|").split("|"):
-                issues.extend(check_oxford_comma_text(cell.strip(), source, lineno))
+                cell_text = cell.strip()
+                if is_table_header:
+                    issues.extend(check_table_header_cell(cell_text, source, lineno))
+                issues.extend(check_oxford_comma_text(cell_text, source, lineno))
         else:
             issues.extend(check_oxford_comma_text(raw_line, source, lineno))
 

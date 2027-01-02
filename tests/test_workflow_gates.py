@@ -129,6 +129,24 @@ def test_promote_keeps_the_production_environment(wf):
     assert name == "production"
 
 
+def test_verify_prod_links_runs_after_promote_or_standalone_with_approval_env(wf):
+    verify_input = wf[True]["workflow_dispatch"]["inputs"]["verify_links"]
+    assert verify_input["type"] == "boolean" and verify_input["default"] is False
+
+    job = wf["jobs"]["verify_prod_links"]
+    env = job["environment"]
+    assert (env["name"] if isinstance(env, dict) else env) == "production-verify"
+    assert set(job["needs"]) == {"validate", "promote"}
+    condition = _squash(job["if"])
+    assert "needs.promote.result == 'success'" in condition
+    assert "inputs.verify_links" in condition
+    assert any("portfolio-sync verify-links" in s.get("run", "") for s in job["steps"])
+
+    # Standalone verify_links run skips staging when publish is false
+    stage_if = _squash(wf["jobs"]["stage"]["if"])
+    assert "inputs.verify_links" in stage_if and "!inputs.publish" in stage_if
+
+
 def test_stage_never_runs_on_pull_requests(wf):
     assert "github.event_name != 'pull_request'" in _squash(wf["jobs"]["stage"]["if"])
 

@@ -32,7 +32,7 @@ checks implemented in `sync/portfolio_sync/style.py`.
 Apply every item below to `content/about.md`, `content/projects/*.md`,
 `content/projects/*/*.md`, `content/research/*.md`, and `content/career.yaml`:
 
-1. **Title Case headings (`##`, `###`, and `about.md` `heading`)**
+1. **Title Case headings (`##`, `###`, `about.md` `heading`) & table column headers**
    - Capitalize first word, last word, words after `:`, `—`, `–`, or numbered prefixes (`1.`, `1st:`),
      and all major words (including `Is`, `It`, `It's`, `Do`, `Be`, `Me`, `My`, `I`, `I'd`, `How`, `Why`, `What`, `What's`, `Where`).
    - Keep minor words lowercase unless in a boundary position: `a, an, and, as, at, but, by, for, from, in, into, nor, of, on, onto, or, over, per, the, to, up, via, vs., with`.

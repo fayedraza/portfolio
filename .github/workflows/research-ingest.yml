@@ -166,6 +166,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
           git add content/research/
+          if [ -f config/site.yaml ]; then
+            git add config/site.yaml
+          fi
           git commit -m "Add research paper review(s) from Google Drive (${DATE_STR})"
           head_sha=$(git rev-parse HEAD)
           git push -u origin "$BRANCH"
@@ -185,18 +188,22 @@ jobs:
           lines = [
               f"@{reviewer} — new research paper review(s) from Google Drive are ready for review.",
               "",
-              "| Paper | Source Doc | Repo File |",
-              "|---|---|---|",
+              "| Paper | Source Doc | Repo File | Suggested Live URL |",
+              "|---|---|---|---|",
           ]
           for item in items:
               paper_cell = f"[{item['title']}]({item['paper_url']})" if item.get("paper_url") else item["title"]
               doc_cell = f"[{item['doc_name']}]({item['doc_url']})" if item.get("doc_url") else item["doc_name"]
-              lines.append(f"| {paper_cell} | {doc_cell} | `{item['source']}` |")
+              slug_cell = f"`{item['suggested_url']}`" if item.get("suggested_url") else (
+                  f"`/{item['suggested_slug']}`" if item.get("suggested_slug") else "—"
+              )
+              lines.append(f"| {paper_cell} | {doc_cell} | `{item['source']}` | {slug_cell} |")
           lines += [
               "",
               "## What happens on merge",
-              "- Merging to `main` automatically stages the new paper page(s) under **Research Papers** in Notion.",
+              "- Merging to `main` automatically stages the new paper page(s) under **Paper Reviews** in Notion.",
               "- After checking staging, run **Notion sync** with **publish** ticked to update the live page.",
+              "- Set each suggested custom URL slug above in Notion (**Share → Publish** on the new production page), then approve **Verify live production links** (or run **Notion sync** with **verify_links** ticked) to confirm all links resolve.",
               "",
               "## Verification",
               "- `pytest -q` passed",
