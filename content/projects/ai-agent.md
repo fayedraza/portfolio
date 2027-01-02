@@ -2,7 +2,7 @@
 key: ai-agent
 name: AI Agent Wrapper
 icon: 🛫
-summary: A web app to plan, run, and steer a team of AI agents across any model, with a toggle to Regular chat for smaller updates.
+summary: A web app to plan, run, and steer a team of AI agents across any model, with a toggle to regular chat for smaller updates.
 status: Current
 dates:
   start: "2026-09-07"
