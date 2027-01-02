@@ -21,6 +21,10 @@ topics:
 - Memory Management
 - Transformers
 ---
+## Overview
+
+PagedAttention is an attention algorithm implemented in vLLM that adapts operating-system virtual memory paging to KV caching in large language model (LLM) serving. By partitioning KV caches into fixed-size blocks stored in non-contiguous GPU memory, it reduces memory fragmentation, increases serving throughput, and enables efficient prefix sharing via copy-on-write.
+
 ## KV Cache Fundamentals & Attention Math
 
 - **Role of Q, K, and V:** During autoregressive decoding, each token produces a query vector ($q$), key vector ($k$), and value vector ($v$). Caching prior $K$ and $V$ tensors avoids recomputing projections for earlier positions at every decode step.
