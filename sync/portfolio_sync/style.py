@@ -34,6 +34,7 @@ _CLAUSE_STARTERS = frozenset({
     "they", "they're", "they've", "they'd", "it", "it's", "this", "that", "these",
     "those", "there", "there's", "here", "here's", "where", "when", "while", "if",
     "unless", "until", "because", "since", "although", "though", "so", "then", "but",
+    "and", "or", "nor",
     "yet", "which", "who", "whose", "whom", "with", "without", "for", "from", "into",
     "onto", "after", "before", "during", "under", "over", "between", "through",
     "across", "about", "around", "by", "at", "on", "in", "to", "as", "like", "such",

@@ -96,6 +96,8 @@ See what is new and what changes, and choose what to save. You can then push it 
 
 The **summary** compares the run with its estimate, and the **replay** shows the steps each agent really took.
 
+![Replay of an agent's run, showing the steps it took, the tools it called, and its token and time usage against estimates](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/ai-agent-replay.png)
+
 ## Tech Stack
 
 | Part | Built with |
