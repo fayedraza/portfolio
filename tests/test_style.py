@@ -117,6 +117,7 @@ def test_missing_oxford_comma_is_caught(sentence):
         "GitHub Actions opens a PR with two files, the scores and the written report, so I can review them.",
         "PagedAttention adapts paging to LLM serving, eliminating memory fragmentation and enabling prefix sharing.",
         "One agent used about 408,000 tokens and finished in 12 minutes.",
+        "Replay of an agent's run, showing the steps it took, the tools it called, and its token and time usage.",
         "![Photo by [Aaron Boucicault](https://unsplash.com/@nwiths) on [Unsplash](https://unsplash.com/photos/x)](https://example.com/a.jpg)",
     ],
 )
