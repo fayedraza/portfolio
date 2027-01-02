@@ -53,7 +53,7 @@ You get the genres, both recommendations, and the movie idea together. If a requ
 
 ![Illustrative walkthrough of a prompt through the three agents and a sample Recommender API call](https://raw.githubusercontent.com/fayedraza/portfolio/main/images/movie-idea-generator-agent-example.png)
 
-## How It Changed?
+## How It Has Changed?
 
 The first version used CrewAI to run the agents, and the recommendation agent called the API. While getting the automated tests to pass, I replaced that with direct requests to OpenAI. The two parts now run separately.
 
