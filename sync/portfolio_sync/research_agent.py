@@ -23,6 +23,13 @@ from .content import (
     parse_research,
     validate,
 )
+from .site_links import (
+    DEFAULT_SITE_CONFIG_PATH,
+    NOTION_RESERVED_SLUGS,
+    load_site_config,
+    register_research_page,
+    suggest_unique_slug,
+)
 
 INGESTED_LEDGER = f"{RESEARCH_DIR}/.ingested.json"
 DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly"
@@ -82,6 +89,8 @@ class IngestedItem:
     title: str
     source: str
     paper_url: str | None
+    suggested_slug: str | None = None
+    suggested_url: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -249,6 +258,13 @@ _RESPONSE_SCHEMA: dict[str, Any] = {
             "type": "STRING",
             "description": "Short lowercase hyphenated slug, e.g. attention-is-all-you-need.",
         },
+        "slug": {
+            "type": "STRING",
+            "description": (
+                "Short, clean custom URL slug for the live Notion site (e.g. delta-lake, pagedattention-vllm). "
+                "Lowercase letters, numbers, and hyphens only (no slashes, <=60 chars, no Notion reserved pathnames)."
+            ),
+        },
         "title": {
             "type": "STRING",
             "description": "Exact title of the research paper.",
@@ -302,6 +318,7 @@ Rules:
 - Format inline mathematical variables and equations using clean LaTeX wrapped in single `$...$` (e.g. `$q$`, `$K$`, `$\\text{softmax}\\left(\\frac{q_t K^\\top}{\\sqrt{d_k}}\\right) \\cdot V$`) so Notion renders them as native inline equations. Use standard LaTeX (`\\frac`, `\\cdot`, `\\sqrt`, `\\top`) with no leading/trailing spaces inside `$...$`.
 - Do NOT fabricate authors, benchmarks, or results that are not in the Google Doc or verified arXiv metadata. Leave optional fields empty if unknown.
 - `key` must be lowercase words joined by single hyphens (a-z, 0-9, '-'), short and descriptive, and must not collide with any existing key.
+- `slug` should be a concise, clean Notion Sites custom URL slug (lowercase letters, digits, hyphens; no `/`, <= 60 chars) that does not collide with existing slugs or Notion reserved pathnames (such as `projects`, `about`, `blog`, `docs`).
 - `title` must not collide with any existing title.
 - `date` must be `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` (or empty string if unknown).
 - `url` and `code` must be `https://` URLs (or empty string if unknown).
@@ -391,6 +408,7 @@ class GeminiResearchAgent:
         doc_markdown: str,
         existing_keys: set[str],
         existing_titles: set[str],
+        existing_slugs: set[str] | None = None,
         arxiv_meta: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         parts = [
@@ -398,6 +416,8 @@ class GeminiResearchAgent:
             f"Existing keys (do not reuse): {', '.join(sorted(existing_keys)) or '(none)'}",
             f"Existing titles (do not reuse): {', '.join(sorted(existing_titles)) or '(none)'}",
         ]
+        if existing_slugs:
+            parts.append(f"Existing site URL slugs (do not reuse): {', '.join(sorted(existing_slugs))}")
         if arxiv_meta:
             parts.append("Verified arXiv metadata:\n" + json.dumps(arxiv_meta, indent=2))
         parts.append("User's Google Doc notes:\n---\n" + clean_exported_markdown(doc_markdown) + "\n---")
@@ -588,6 +608,9 @@ def ingest_research(
 
     existing_keys = set(content.research)
     existing_titles = {p.title for p in content.research.values()}
+    site_cfg_path = root / DEFAULT_SITE_CONFIG_PATH
+    site_cfg = load_site_config(root) if site_cfg_path.is_file() else None
+    existing_slugs = {p.slug for p in site_cfg.pages if p.slug} if site_cfg else set()
     ledger = load_ledger(root)
     skip = set(skip_ids or ())
 
@@ -612,6 +635,7 @@ def ingest_research(
             doc_markdown=doc_md,
             existing_keys=existing_keys,
             existing_titles=existing_titles,
+            existing_slugs=existing_slugs | set(NOTION_RESERVED_SLUGS),
             arxiv_meta=arxiv_meta,
         )
         frontmatter, body = normalize_draft(
@@ -637,13 +661,27 @@ def ingest_research(
                 f"generated paper for '{doc.name}' failed validation:\n  " + "\n  ".join(val_errors)
             )
 
+        raw_slug = str(draft.get("slug") or paper.key).strip()
+        suggested_slug = suggest_unique_slug(raw_slug, existing_slugs)
+        suggested_url = (
+            f"{site_cfg.base_url.rstrip('/')}/{suggested_slug}" if site_cfg else None
+        )
+
         existing_keys.add(paper.key)
         existing_titles.add(paper.title)
+        existing_slugs.add(suggested_slug)
 
         if not dry_run:
             target_path = root / source
             target_path.parent.mkdir(parents=True, exist_ok=True)
             target_path.write_text(rendered, encoding="utf-8")
+            if site_cfg is not None:
+                suggested_url = register_research_page(
+                    root,
+                    title=paper.title,
+                    slug=suggested_slug,
+                    research_key=paper.key,
+                )
             ledger[doc.id] = {
                 "key": paper.key,
                 "title": paper.title,
@@ -661,6 +699,8 @@ def ingest_research(
                 title=paper.title,
                 source=source,
                 paper_url=paper.url,
+                suggested_slug=suggested_slug,
+                suggested_url=suggested_url,
             )
         )
 

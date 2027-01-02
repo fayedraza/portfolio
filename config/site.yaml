@@ -1,0 +1,63 @@
+# Live custom domain and public page slugs verified after production deployment.
+#
+# Run locally:   portfolio-sync verify-links
+# In GitHub CI:  runs in the `verify_prod_links` job after `promote` (waiting for
+#                approval on the `production-verify` environment so you have time
+#                to assign new Notion custom slugs), or standalone via Run workflow
+#                with `verify_links` ticked.
+#
+# Each page entry maps a public URL path (`slug`) to its expected Notion `page_id`
+# (optional for newly drafted pages until created on production; when set,
+# `verify-links` checks that Notion resolves the slug to that exact page ID).
+
+base_url: https://www.fayedraza.dev
+
+redirects:
+  - from: http://fayedraza.dev/
+    to: https://www.fayedraza.dev/
+  - from: https://fayedraza.dev/
+    to: https://www.fayedraza.dev/
+
+pages:
+  - name: Home
+    slug: ""
+    page_id: 447d0721050a81d49cb9dda1a0fb3a6f
+  - name: Projects
+    slug: my-projects
+    page_id: 447d0721050a8127b446fab4ddfcdcb4
+  - name: My projects gallery
+    slug: all-projects
+    page_id: 447d0721050a810dba4ed6e91016044b
+  - name: Paper Reviews
+    slug: paper-reviews
+    page_id: 448d0721050a81a2ba5dffa9b8eb4258
+  - name: AI Agent Wrapper
+    slug: ai-agent-wrapper
+    page_id: 448d0721050a8121b0c0dfdeaa4cf41a
+  - name: "Claude Wrapper in Detail: Results and Lessons"
+    slug: ai-agent-wrapper-details
+    page_id: 448d0721050a81f5959af5f832291d1d
+  - name: Portfolio Sync
+    slug: portfolio-sync
+    page_id: 448d0721050a81088a6fccccf5f00f81
+  - name: Movie Idea Generator
+    slug: movie-idea-generator
+    page_id: 447d0721050a81c2bfb7c128cdd624ea
+  - name: Authentication Service
+    slug: authentication-service
+    page_id: 447d0721050a81e980b9ceffa77cee65
+  - name: "Authentication Service in Detail: Fraud Logic, BAML, and Dagger"
+    slug: authentication-service-details
+    page_id: 447d0721050a8157ba9cf76f7506f236
+  - name: "Delta Lake: High-Performance ACID Table Storage over Cloud Object Stores"
+    slug: delta-lake
+    page_id: 448d0721050a815e9539cca9674cbb4f
+    research_key: delta-lake-acid-storage
+  - name: "Efficient Memory Management for Large Language Model Serving with PagedAttention"
+    slug: pagedattention-vllm
+    page_id: 448d0721050a810f8b39f88b8a8feade
+    research_key: pagedattention-vllm
+
+external_links:
+  - name: Resume PDF
+    url: https://fayedraza.github.io/portfolio/Fayed_Raza_Resume.pdf

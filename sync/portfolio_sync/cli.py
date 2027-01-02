@@ -20,6 +20,13 @@ from .research_agent import (
     ingest_research,
     service_account_token,
 )
+from .site_links import (
+    DEFAULT_SITE_CONFIG_PATH,
+    format_verification_markdown,
+    load_site_config,
+    validate_site_config,
+    verify_site_links,
+)
 
 WATCHED = ["content", "config"]
 
@@ -38,6 +45,10 @@ def cmd_validate(args: argparse.Namespace) -> int:
     root = Path(args.repo).resolve()
     settings = load_settings(root)
     content, errors = _load_valid_content(root, settings)
+    site_path = root / DEFAULT_SITE_CONFIG_PATH
+    if site_path.is_file():
+        site_cfg = load_site_config(root)
+        errors += validate_site_config(site_cfg, content)
     if errors:
         print("Validation failed:", file=sys.stderr)
         for err in errors:
@@ -49,6 +60,24 @@ def cmd_validate(args: argparse.Namespace) -> int:
         f"{len(content.career)} career entr(y/ies)."
     )
     return 0
+
+
+def cmd_verify_links(args: argparse.Namespace) -> int:
+    root = Path(args.repo).resolve()
+    site_cfg = load_site_config(root, args.config)
+    cfg_errors = validate_site_config(site_cfg)
+    if cfg_errors:
+        print("Site config validation failed:", file=sys.stderr)
+        for err in cfg_errors:
+            print(f"  - {err}", file=sys.stderr)
+        return 1
+    results = verify_site_links(site_cfg, timeout=args.timeout)
+    markdown = format_verification_markdown(site_cfg, results)
+    print(markdown)
+    if args.summary:
+        with open(args.summary, "a", encoding="utf-8") as handle:
+            handle.write(markdown + "\n")
+    return 0 if all(r.ok for r in results) else 1
 
 
 def _resolve_since(root: Path, settings: Settings, target: str, explicit: str | None):
@@ -300,6 +329,14 @@ def build_parser() -> argparse.ArgumentParser:
     ingest.add_argument("--dry-run", action="store_true", help="draft and validate without writing files")
     ingest.add_argument("--no-arxiv", action="store_true", help="skip arXiv metadata lookup")
     ingest.add_argument("--output-json", help="write ingested paper metadata as JSON to this path")
+
+    verify = sub.add_parser(
+        "verify-links",
+        help="verify live custom-domain redirects, Notion page slugs, and external links from config/site.yaml",
+    )
+    verify.add_argument("--config", default=DEFAULT_SITE_CONFIG_PATH, help="path to site.yaml")
+    verify.add_argument("--summary", help="append the Markdown report to this file (e.g. $GITHUB_STEP_SUMMARY)")
+    verify.add_argument("--timeout", type=float, default=15.0, help="HTTP timeout per request in seconds")
     return parser
 
 
@@ -311,6 +348,7 @@ def main(argv: list[str] | None = None) -> int:
         "sync": cmd_sync,
         "plan": cmd_sync,
         "ingest-research": cmd_ingest_research,
+        "verify-links": cmd_verify_links,
     }
     try:
         return handlers[args.command](args)

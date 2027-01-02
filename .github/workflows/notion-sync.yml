@@ -24,6 +24,10 @@ on:
         description: "Allow archiving more than 3 rows, or every keyed row of a database"
         type: boolean
         default: false
+      verify_links:
+        description: "Verify live production custom-domain links and slugs (runs standalone if publish is unticked)"
+        type: boolean
+        default: false
 
 # Least privilege by default; only the jobs that move marker tags get write access.
 permissions:
@@ -48,7 +52,10 @@ jobs:
   stage:
     name: Stage to the private staging copy
     needs: validate
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: >-
+      github.event_name != 'pull_request'
+      && github.ref == 'refs/heads/main'
+      && !(github.event_name == 'workflow_dispatch' && inputs.verify_links && !inputs.publish)
     runs-on: ubuntu-latest
     environment: notion-staging
     concurrency:
@@ -187,7 +194,7 @@ jobs:
     # Also waits for approval if this environment has required reviewers.
     environment:
       name: production
-      url: https://www.notion.so/447d0721050a81d49cb9dda1a0fb3a6f
+      url: https://www.fayedraza.dev/
     concurrency:
       group: notion-production
       cancel-in-progress: false
@@ -217,3 +224,30 @@ jobs:
         run: >
           portfolio-sync sync --target production $FULL_FLAG $MASS_FLAG
           --update-tag --push-tag --summary "$GITHUB_STEP_SUMMARY"
+
+  verify_prod_links:
+    name: Verify live production links
+    needs: [validate, promote]
+    # Runs after `promote` succeeds (pausing on the `production-verify` environment
+    # approval gate so you have time to assign any new Notion custom slugs first),
+    # or standalone via Run workflow with `verify_links` ticked.
+    if: >-
+      always()
+      && needs.validate.result == 'success'
+      && (
+        needs.promote.result == 'success'
+        || (github.event_name == 'workflow_dispatch' && inputs.verify_links && !inputs.publish)
+      )
+    runs-on: ubuntu-latest
+    environment:
+      name: production-verify
+      url: https://www.fayedraza.dev/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install .
+      - name: Verify custom domain redirects, Notion slugs, and external links
+        run: portfolio-sync verify-links --summary "$GITHUB_STEP_SUMMARY"
