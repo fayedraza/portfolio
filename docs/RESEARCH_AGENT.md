@@ -2,7 +2,7 @@
 
 The **Research paper ingest** workflow (`.github/workflows/research-ingest.yml`) checks a Google Drive folder for new Google Docs containing research paper links and your review notes, formats each into `content/research/<key>.md` using Google Gemini, validates the repo, opens one combined PR, and notifies you by email through GitHub's native PR review/mention notifications.
 
-- **Weekly schedule:** Saturdays at 14:00 UTC (9–10 AM US Eastern).
+- **Weekly schedule:** Saturdays at 14:17 UTC (9:17–10:17 AM US Eastern, offset from `:00` to avoid top-of-the-hour GitHub Actions cron drops).
 - **Ad-hoc anytime:** **Actions → Research paper ingest → Run workflow** (with optional `doc_id` or `dry_run`).
 - **No new docs:** exits cleanly without opening a PR or sending an email.
 

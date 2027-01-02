@@ -377,6 +377,7 @@ def test_research_ingest_workflow_is_valid_and_safe():
     wf = yaml.safe_load(text)
     triggers = wf[True]
     assert "schedule" in triggers and len(triggers["schedule"]) == 1
+    assert triggers["schedule"][0]["cron"].split()[0] != "0"
     assert "workflow_dispatch" in triggers
     assert "doc_id" in triggers["workflow_dispatch"]["inputs"]
     assert triggers["workflow_dispatch"]["inputs"]["dry_run"]["default"] is False
