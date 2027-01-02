@@ -28,13 +28,15 @@ PagedAttention is an attention algorithm implemented in vLLM that adapts operati
 ## KV Cache Fundamentals & Attention Math
 
 - **Role of Q, K, and V:** During autoregressive decoding, each token produces a query vector ($q$), key vector ($k$), and value vector ($v$). Caching prior $K$ and $V$ tensors avoids recomputing projections for earlier positions at every decode step.
-- **Dot-product attention mechanics:** Current-token attention scores are computed against cached keys using scaled dot products ($\text{softmax}({q}_{t}{K}^{\top }/\sqrt{{d}_{k}})V$), making KV cache memory growth linear in both sequence length and batch size.
+- **Dot-product attention mechanics:** Current-token attention scores are computed against cached keys using scaled dot products ($\text{softmax}\left(\frac{q_t K^\top}{\sqrt{d_k}}\right) \cdot V$), making KV cache memory growth linear in both sequence length and batch size.
 - **Serving bottleneck:** Even when compute is underutilized at small-to-medium batch sizes, KV cache footprint often dictates maximum concurrent batch size and throughput.
 
 ## Why Contiguous KV Caches Waste GPU Memory?
 
 - **Internal fragmentation:** Pre-allocating contiguous buffers for `max_seq_len` leaves large unused tails for shorter generations.
+  - **Bookshelf analogy:** Buying a whole bookshelf just to fit one 10-page picture book.
 - **External fragmentation:** Variable-length requests allocate and free contiguous slots at different times, leaving free capacity stranded across non-adjacent regions.
+  - **Bookshelf analogy:** A bookshelf where a long set of books leaves unused gaps, yet a big book still can't fit in any of them, forcing it onto another row.
 - **Over-reservation:** Because output lengths are unknown up front, conservative reservations cap concurrency well below what physical VRAM could otherwise support.
 
 ## PagedAttention: Virtual Memory Paging for KV Tensors
